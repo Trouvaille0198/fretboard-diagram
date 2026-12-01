@@ -121,21 +121,21 @@ setPuller("clips", (data) => {
 	window.dispatchEvent(new CustomEvent("fretboard:clips-synced"));
 });
 
-// 冲突：云端版本为准，本地被拒的版本另存副本
+// 冲突：云端版本为准，本地被拒的版本另存副本（走 saveClip：落库 + 入队上传，副本在所有设备上都看得到）
 setConflictHandler("clips", (entry, serverItem) => {
 	const clips = loadClips();
 	const i = clips.findIndex(c => c.id === entry.id);
-	if (i !== -1 && serverItem) clips[i] = serverItem;
+	if (i !== -1 && serverItem) { clips[i] = serverItem; persistClips(clips); }
 	const t = getT();
+	const { rev, ...rest } = entry.item;
 	const copy = {
-		...entry.item,
+		...rest,
 		id: newClipId(),
 		name: `${entry.item.name || t.chords.untitled}${t.utils.conflictSuffix}`,
 		createdAt: Date.now(),
 		updatedAt: Date.now()
 	};
-	clips.unshift(copy);
-	persistClips(clips);
+	saveClip(copy);
 	window.dispatchEvent(new CustomEvent("fretboard:clips-synced"));
 	window.dispatchEvent(new CustomEvent("fretboard:toast", {
 		detail: { msg: fmt(t.utils.conflictToast, { name: entry.item.name, copy: copy.name }) }

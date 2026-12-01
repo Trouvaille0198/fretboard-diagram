@@ -699,21 +699,22 @@ setPuller("charts", (data) => {
 	window.dispatchEvent(new CustomEvent("fretboard:charts-synced"));
 });
 
-// 冲突（云端版本更新）：云端版本为准，本地被拒的版本另存副本——两边都不丢
+// 冲突（云端版本更新）：云端版本为准，本地被拒的版本另存副本——两边都不丢。
+// 副本走 saveChart：落库 + 入队上传。之前只落本地，副本只在这一台设备上看得到，换台电脑就「消失」、清一次浏览器数据就没了
 setConflictHandler("charts", (entry, serverItem) => {
 	const charts = loadCharts();
 	const i = charts.findIndex(c => c.id === entry.id);
-	if (i !== -1 && serverItem) charts[i] = serverItem;
+	if (i !== -1 && serverItem) { charts[i] = serverItem; persistCharts(charts); }
 	const t = getT();
+	const { rev, ...rest } = entry.item; // 副本是新条目，不继承被拒版本的 rev
 	const copy = {
-		...entry.item,
+		...rest,
 		id: newChartId(),
 		name: `${entry.item.name || t.chords.untitled}${t.utils.conflictSuffix}`,
 		createdAt: Date.now(),
 		updatedAt: Date.now()
 	};
-	charts.unshift(copy);
-	persistCharts(charts);
+	saveChart(copy);
 	window.dispatchEvent(new CustomEvent("fretboard:charts-synced"));
 	window.dispatchEvent(new CustomEvent("fretboard:toast", {
 		detail: { msg: fmt(t.utils.conflictToast, { name: entry.item.name, copy: copy.name }) }
