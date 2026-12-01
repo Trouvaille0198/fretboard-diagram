@@ -112,18 +112,19 @@ export function TopNav({ mode }) {
 				const locals = loadCharts();
 				const pendingIds = new Set(outboxPending("charts").map(e => e.id)); // 还在上传中的：以本地为准，不参与比对
 				const pending = locals.filter(c => pendingIds.has(c.id));
+				const localPinned = locals.filter(c => c.localOnly); // 已决定留在本机的本地谱：原样保留，不参与比对
 				const d = diffCharts(locals.filter(c => !pendingIds.has(c.id)), cloud);
 				const items = [
-					...d.localOnly.map(c => ({ id: c.id, name: c.name, kind: "localOnly" })),
-					...d.diverged.map(c => ({ id: c.id, name: c.name, kind: "diverged" })),
+					...d.notInCloud.map(c => ({ id: c.id, name: c.name, kind: "localOnly" })),
+					...d.differs.map(c => ({ id: c.id, name: c.name, kind: "diverged" })),
 				];
-				if (items.length) setMergeAsk({ user, cloud, items, pending });
-				else applyCloudCharts(withPending(cloud, pending));
+				if (items.length) setMergeAsk({ user, cloud, items, pending, localPinned });
+				else applyCloudCharts(withPending(cloud, pending, localPinned));
 			})
 			.catch(() => { /* 服务端不可达：保持本地，下次登录再处理 */ });
 	};
-	// 云端列表 + 本地待发条目（同 id 以本地为准）
-	const withPending = (cloud, pending) => [...new Map([...(cloud || []), ...(pending || [])].map(c => [c.id, c])).values()];
+	// 云端列表 + 本地待发条目（同 id 以本地为准）+ 留在本机的本地谱
+	const withPending = (cloud, pending, localPinned) => [...new Map([...(cloud || []), ...(pending || []), ...(localPinned || [])].map(c => [c.id, c])).values()];
 	const applyCloudCharts = (charts) => {
 		persistCharts(charts);
 		resetCursors();
@@ -132,14 +133,15 @@ export function TopNav({ mode }) {
 	};
 	// 两个选择下原 id 都归云端版本：这端对待发队列里它们的改动一并撤掉
 	const settleMergeAsk = () => {
-		const { cloud, items, pending } = mergeAsk;
+		const { cloud, items, pending, localPinned } = mergeAsk;
 		items.forEach(it => forgetQueued("charts", it.id));
-		return { base: withPending(cloud, pending), items, localById: new Map(loadCharts().map(c => [c.id, c])) };
+		return { base: withPending(cloud, pending, localPinned), items, localById: new Map(loadCharts().map(c => [c.id, c])) };
 	};
+	// 保留为本地谱：新 id + 「（本地）」+ localOnly（不上传，列表里标「本地」，可手动上传）
 	const doKeepLocal = () => {
 		const { base, items, localById } = settleMergeAsk();
 		const copies = items.map(it => toLocalCopy(localById.get(it.id))).filter(Boolean);
-		saveCharts(copies); // 落库 + 入队上传（新 id，不碰云端原条目）
+		saveCharts(copies);
 		const keptIds = new Set(copies.map(c => c.id));
 		applyCloudCharts([...base, ...loadCharts().filter(c => keptIds.has(c.id))]);
 		window.dispatchEvent(new CustomEvent("fretboard:toast", { detail: { msg: fmt(tr.keptLocalCopies, { n: copies.length, suffix: LOCAL_SUFFIX }) } }));

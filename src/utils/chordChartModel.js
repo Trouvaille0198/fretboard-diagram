@@ -227,7 +227,7 @@ export function saveChart(song) {
 	if (i !== -1) charts[i] = stamped;
 	else charts.unshift(stamped);
 	if (!persistCharts(charts)) return stamped; // 本机存储已满（fretboard:storage-full 已广播）：不/outbox 下发——本机都没存住，云端先别动
-	queuePush("charts", stamped); // 登录用户进离线队列异步下发（游客不入队，纯本地）
+	if (!stamped.localOnly) queuePush("charts", stamped); // 登录用户进离线队列异步下发（游客不入队，纯本地；本地谱不上传）
 	return stamped;
 }
 
@@ -246,7 +246,7 @@ export function saveCharts(list) {
 		stamped.push(s0);
 	}
 	if (stamped.length && persistCharts(charts)) {
-		stamped.forEach(s => queuePush("charts", s));
+		stamped.forEach(s => { if (!s.localOnly) queuePush("charts", s); });
 	}
 	return stamped;
 }
@@ -256,35 +256,46 @@ export function deleteChart(id) {
 	const target = loadCharts().find(c => c.id === id);
 	if (target) trashPut("charts", target);
 	persistCharts(loadCharts().filter(c => c.id !== id));
+	if (target?.localOnly) return; // 本地谱从没上过云端，不必下发删除
 	queueDelete("charts", id); // 删除也走离线队列：断网时删除不会丢
+}
+
+// 手动上传本地谱：去掉「只存本机」标记后正常保存（入队下发），之后与云端谱一视同仁
+export function uploadChart(id) {
+	const src = loadCharts().find(c => c.id === id);
+	if (!src) return null;
+	const { localOnly, ...rest } = src;
+	return saveChart(rest);
 }
 
 // ===== 登录对账（本地谱 vs 云端谱）=====
 // 按 id 配对、按内容哈希（sameContent：SHA-1 over 规范化 JSON，忽略 rev / updatedAt）判「是否同步」：
-//   inSync     同 id 同内容
-//   localOnly  本地有、云端没有（从未上传 / 另一端删了而这端没收到）
-//   diverged   同 id 但内容不同（这端有没上传的改动，或两端各改各的）
-// 只看 id 不够：旧设备本地版本落后也会「同 id」，只看 rev 也不够：rev 只说明谁后写、不说明内容是否一样
+//   inSync      同 id 同内容
+//   notInCloud  本地有、云端没有（从未上传 / 另一端删了而这端没收到）
+//   differs     同 id 但内容不同（这端有没上传的改动，或两端各改各的）
+// 只看 id 不够：旧设备本地版本落后也会「同 id」，只看 rev 也不够：rev 只说明谁后写、不说明内容是否一样。
+// 带 localOnly 标记的本地谱（已由用户决定留在本机、不上传）不参与比对
 export function diffCharts(local, cloud) {
 	const byId = new Map((cloud || []).filter(c => c && c.id).map(c => [c.id, c]));
-	const out = { inSync: [], localOnly: [], diverged: [] };
+	const out = { inSync: [], notInCloud: [], differs: [] };
 	(local || []).forEach(l => {
-		if (!l || !l.id) return;
+		if (!l || !l.id || l.localOnly) return;
 		const c = byId.get(l.id);
-		if (!c) out.localOnly.push(l);
+		if (!c) out.notInCloud.push(l);
 		else if (sameContent(c, l)) out.inSync.push(l);
-		else out.diverged.push(l);
+		else out.differs.push(l);
 	});
 	return out;
 }
 
-// 保留为本地副本：新 id（原 id 归云端版本；也绕开另一端删除留下的墓碑）+ 名字后缀「（本地）」与云端版本区分
+// 保留为本地谱：新 id（原 id 归云端版本；也绕开另一端删除留下的墓碑）+ 名字后缀「（本地）」与云端版本区分
+// + localOnly 标记（只存本机、不上传；列表里标「本地」，可手动上传）
 export const LOCAL_SUFFIX = "（本地）";
 export function toLocalCopy(chart, now = Date.now()) {
 	if (!chart || !chart.id) return null;
 	const { rev, updatedAt, ...rest } = chart;
 	const name = String(rest.name || "").trim();
-	return { ...rest, id: newChartId(), name: name.endsWith(LOCAL_SUFFIX) ? name : name + LOCAL_SUFFIX, updatedAt: now };
+	return { ...rest, id: newChartId(), name: name.endsWith(LOCAL_SUFFIX) ? name : name + LOCAL_SUFFIX, localOnly: true, updatedAt: now };
 }
 
 // 选中槽位（编辑光标）：{ mi: 小节序, si: 槽序, half: 0|1(反拍拆分后) | null }
@@ -700,7 +711,7 @@ setPuller("charts", (data) => {
 });
 
 // 冲突（云端版本更新）：云端版本为准，本地被拒的版本另存副本——两边都不丢。
-// 副本走 saveChart：落库 + 入队上传。之前只落本地，副本只在这一台设备上看得到，换台电脑就「消失」、清一次浏览器数据就没了
+// 副本是本地谱（localOnly）：只存本机、不自动上传，列表里标「本地」，要不要进云端由用户手动上传决定
 setConflictHandler("charts", (entry, serverItem) => {
 	const charts = loadCharts();
 	const i = charts.findIndex(c => c.id === entry.id);
@@ -711,6 +722,7 @@ setConflictHandler("charts", (entry, serverItem) => {
 		...rest,
 		id: newChartId(),
 		name: `${entry.item.name || t.chords.untitled}${t.utils.conflictSuffix}`,
+		localOnly: true,
 		createdAt: Date.now(),
 		updatedAt: Date.now()
 	};

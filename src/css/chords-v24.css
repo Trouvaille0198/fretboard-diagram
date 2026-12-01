@@ -291,6 +291,21 @@
     font-size: 15px;
 }
 
+/* 编辑页标题旁的本地谱标记（只存本机、未上传） */
+.cc-page .cc-score-local {
+    position: absolute; /* 钉在谱面右上角，不挤占居中的标题行 */
+    top: 10px;
+    right: 12px;
+    flex: none;
+    font-size: var(--app-fs-xs);
+    font-weight: 500;
+    color: var(--app-warning);
+    border: 1px solid color-mix(in srgb, var(--app-warning) 70%, transparent);
+    border-radius: 20px;
+    padding: 0 7px;
+    line-height: 15px;
+}
+
 .cc-page .cc-score-meta {
     gap: 12px;
 }

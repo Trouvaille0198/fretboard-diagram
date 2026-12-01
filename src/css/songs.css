@@ -267,6 +267,18 @@
     line-height: 15px;
 }
 
+/* 本地谱标记：只存本机、未上传（与「当前」徽标同形，用警示色区分） */
+.cc-song-local {
+    flex: none;
+    font-size: var(--app-fs-xs);
+    font-weight: 500;
+    color: var(--app-warning);
+    border: 1px solid color-mix(in srgb, var(--app-warning) 70%, transparent);
+    border-radius: 20px;
+    padding: 0 7px;
+    line-height: 15px;
+}
+
 .cc-song-rename {
     width: 100%;
     background: var(--app-panel-strong);

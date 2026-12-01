@@ -1069,17 +1069,24 @@ console.log("== chordChartModel：反复段展开 / 收起 ==");
 
 console.log("== chordChartModel：登录对账（本地 vs 云端，按 id + 内容哈希） ==");
 {
-	const { diffCharts, toLocalCopy, LOCAL_SUFFIX } = await import("../src/utils/chordChartModel.js");
+	const { diffCharts, toLocalCopy, uploadChart, saveChart, loadCharts, deleteChart, LOCAL_SUFFIX } = await import("../src/utils/chordChartModel.js");
 	const base = () => ({ ...createSong("t"), measures: [createMeasure(4)] });
-	const c1 = base(); c1.id = "a"; const c2 = base(); c2.id = "b"; const c3 = base(); c3.id = "c";
+	const c1 = base(); c1.id = "a"; const c2 = base(); c2.id = "b"; const c3 = base(); c3.id = "c"; const c4 = base(); c4.id = "d"; c4.localOnly = true;
 	const cloud = [{ ...c1, rev: 5, updatedAt: 100 }, { ...c3, rev: 7, updatedAt: 100 }];
-	const local = [{ ...c1, rev: 3, updatedAt: 1 }, { ...c2, rev: 1 }, { ...c3, rev: 7, name: "changed" }];
+	const local = [{ ...c1, rev: 3, updatedAt: 1 }, { ...c2, rev: 1 }, { ...c3, rev: 7, name: "changed" }, c4];
 	const d = diffCharts(local, cloud);
-	A("对账：同 id 同内容（rev / updatedAt 不同也算同）→ inSync；云端没有 → localOnly；同 id 内容不同 → diverged",
-		eq(d.inSync.map(x => x.id), ["a"]) && eq(d.localOnly.map(x => x.id), ["b"]) && eq(d.diverged.map(x => x.id), ["c"]));
-	const copy = toLocalCopy(d.diverged[0], 123);
-	A("本地副本：新 id、名字加「（本地）」、不带 rev", copy.id !== "c" && copy.name === "changed" + LOCAL_SUFFIX && copy.rev === undefined && copy.updatedAt === 123);
-	A("本地副本：已有后缀不重复加", toLocalCopy({ ...copy, name: "x" + LOCAL_SUFFIX }).name === "x" + LOCAL_SUFFIX);
+	A("对账：同 id 同内容（rev / updatedAt 不同也算同）→ inSync；云端没有 → notInCloud；同 id 内容不同 → differs；本地谱（localOnly）不参与",
+		eq(d.inSync.map(x => x.id), ["a"]) && eq(d.notInCloud.map(x => x.id), ["b"]) && eq(d.differs.map(x => x.id), ["c"]));
+	const copy = toLocalCopy(d.differs[0], 123);
+	A("本地谱：新 id、名字加「（本地）」、带 localOnly、不带 rev", copy.id !== "c" && copy.name === "changed" + LOCAL_SUFFIX && copy.localOnly === true && copy.rev === undefined && copy.updatedAt === 123);
+	A("本地谱：已有后缀不重复加", toLocalCopy({ ...copy, name: "x" + LOCAL_SUFFIX }).name === "x" + LOCAL_SUFFIX);
+	// 手动上传：去掉 localOnly 后正常保存（saveChart 对本地谱不下发由 queuePush 前的判断保证，这里验标记与持久化）
+	const savedLocal = saveChart({ ...copy, id: "L1" });
+	A("本地谱保存后仍带 localOnly 标记（不上传）", savedLocal.localOnly === true && loadCharts().find(x => x.id === "L1")?.localOnly === true);
+	const uploaded = uploadChart("L1");
+	A("手动上传：去掉 localOnly 标记后保存，内容不变", uploaded && uploaded.localOnly === undefined && loadCharts().find(x => x.id === "L1")?.localOnly === undefined
+		&& eq(uploaded.measures, copy.measures));
+	deleteChart("L1");
 	const { sameContent } = await import("../src/utils/syncEngine.js");
 	A("内容哈希（SHA-1）：只差一拍的谱也算不同；键序无关", !sameContent(local[2], { ...local[2], measures: [createMeasure(4)] })
 		&& sameContent({ a: 1, b: [{ x: 1, y: 2 }] }, { b: [{ y: 2, x: 1 }], a: 1 }));

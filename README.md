@@ -113,7 +113,7 @@ A flexible diagramming tool designed for music education, scale practice, and ch
 - **Local-First Architecture**: Changes are always saved to your local browser storage first and queued for background synchronization, safeguarding your work against connection drops.
 - **Real-Time Device Sync**: Updates are pushed across signed-in devices via Server-Sent Events (SSE), keeping your computer, tablet, and phone in sync.
 - **Conflict Protection**: Concurrent edits across devices trigger safe conflict copies rather than silently overwriting your work.
-- **Frictionless Guest Experience**: Enjoy full functionality without logging in; on sign-in the app reconciles local charts against the cloud by content hash — charts that exist only locally (or differ from the cloud) prompt you to keep them as local copies (saved as new charts and uploaded, with "（本地）" appended), otherwise the cloud versions win and the local ones go to the trash.
+- **Frictionless Guest Experience**: Enjoy full functionality without logging in; on sign-in the app reconciles local charts against the cloud by content hash — charts that exist only locally (or differ from the cloud) prompt you: keep them as local charts (on this device only, not uploaded, badged "Local", upload any time) or let the cloud versions win (local ones go to the trash).
 
 For technical details on synchronization protocols (revisions, hashing, incremental fetches, and tombstones), check out [CLOUD_SYNC.md](CLOUD_SYNC.md).
 

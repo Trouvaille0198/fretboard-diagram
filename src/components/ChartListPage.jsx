@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLanguage, fmt, zh } from "../i18n";
 import { ChartListPanel } from "./ChartListPanel";
-import { loadCharts, saveChart, saveCharts, deleteChart, createSong } from "../utils/chordChartModel";
+import { loadCharts, saveChart, saveCharts, deleteChart, createSong, uploadChart } from "../utils/chordChartModel";
 import { packChart, packChartsBundle, unpackChartBundle, unpackChartsBundle, isChartPack, isChartsBundle } from "../utils/chartPack";
 import { importMusicXml } from "../utils/musicxmlChart";
 import { saveClip } from "../utils/clipModel";
@@ -133,6 +133,15 @@ export function ChartListPage() {
 		showToast(fmt(ts.exportedOne, { n: target.name || "" }));
 	};
 
+	// 手动上传本地谱：去掉「只存本机」标记后入队下发，之后与云端谱一视同仁
+	const uploadChartById = (id) => {
+		const target = charts.find(c => c.id === id);
+		if (!target) return;
+		uploadChart(id);
+		refresh();
+		showToast(fmt(ts.uploaded, { n: target.name || "" }));
+	};
+
 	// —— 批量操作（列表页勾选）：勾选状态在本页，面板只负责画勾选框和操作条 ——
 	// 勾选框不常驻：点「批量管理」进入勾选模式，退出即收起
 	const [sel, setSel] = useState(() => new Set());
@@ -244,6 +253,7 @@ export function ChartListPage() {
 					onRename={renameChart}
 					onDelete={removeChartById}
 					onExport={exportChartById}
+					onUpload={uploadChartById}
 					onImport={() => fileRef.current?.click()}
 					onTrash={openTrash}
 					onImportCode={() => setDialog({

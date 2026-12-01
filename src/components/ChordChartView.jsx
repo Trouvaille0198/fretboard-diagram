@@ -2093,6 +2093,7 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 						onChange={e => setSong(s => ({ ...s, name: e.target.value }))}
 						onBlur={() => { if (dirtyRef.current) persistNow(); }}
 						onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); persistNow(); e.target.blur(); } }} />
+					{song.localOnly ? <span className="cc-score-local" title={ts.localBadgeTip ?? "只存本机，未上传到云端"}>{ts.localBadge ?? "本地"}</span> : null}
 
 					{copyMode ? (
 						<div className="cc-copybar">
@@ -2185,7 +2186,7 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 				);
 			})() : null}
 
-			<div className="cc-build-ver" title={ts.buildVerTip}>v260</div>
+			<div className="cc-build-ver" title={ts.buildVerTip}>v261</div>
 
 
 			{dialog ? (

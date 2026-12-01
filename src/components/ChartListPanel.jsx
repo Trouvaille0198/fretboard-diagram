@@ -4,7 +4,7 @@ import { fmt, zh } from "../i18n";
 // 曲目面板：一处看全部谱子（名称/调/拍号/速度/小节数/更新时间），并就地新建、重命名、复制、删除、导入导出。
 // 之前这些只能挤在工具行「⋯」菜单里的一个 <select>，且预览态不可用——所以看起来像"没有曲目列表"。
 export function ChartListPanel({ charts, currentId, onOpen, onNew, onDuplicate, onDelete, onRename, onImport, onImportCode, onExport, onTrash, onClose, t, variant,
-	sel, selMode, onToggleSelMode, onToggleSel, onSelectAll, onClearSel, onExportSel, onDeleteSel }) {
+	sel, selMode, onToggleSelMode, onToggleSel, onSelectAll, onClearSel, onExportSel, onDeleteSel, onUpload }) {
 	const ts = t?.chords ?? zh.chords;
 	const [q, setQ] = useState("");
 	const [editingId, setEditingId] = useState(null);
@@ -109,10 +109,11 @@ export function ChartListPanel({ charts, currentId, onOpen, onNew, onDuplicate, 
 											) : (
 												<div className="cc-song-name" title={ts.renameTip}
 													onDoubleClick={e => { e.stopPropagation(); setEditingId(c.id); setDraft(c.name || ""); }}>
-													{c.name || ts.untitled}
-													{cur ? <span className="cc-song-cur">{ts.current}</span> : null}
-												</div>
-											)}
+												{c.name || ts.untitled}
+												{c.localOnly ? <span className="cc-song-local" title={ts.localBadgeTip}>{ts.localBadge}</span> : null}
+												{cur ? <span className="cc-song-cur">{ts.current}</span> : null}
+											</div>
+										)}
 											<div className="cc-song-meta">
 												<span>1 = {PC_KEY[c.key?.root ?? 0]}{c.key?.minor ? "m" : ""}</span>
 												<span>{c.timeSig ?? 4}/{c.timeSigUnit === 8 ? 8 : 4}</span>
@@ -127,6 +128,10 @@ export function ChartListPanel({ charts, currentId, onOpen, onNew, onDuplicate, 
 												onClick={() => { setEditingId(c.id); setDraft(c.name || ""); }}>✎</button>
 											<button className="button sm" title={ts.duplicate}
 												onClick={() => onDuplicate(c.id)}>⧉</button>
+											{c.localOnly && onUpload ? (
+												<button className="button sm" title={ts.uploadOne}
+													onClick={() => onUpload(c.id)}>⇧</button>
+											) : null}
 											<button className="button sm" title={ts.exportOne}
 												onClick={() => onExport(c.id)}>⇩</button>
 											<button className="button sm danger" title={ts.delSong}
