@@ -2,7 +2,7 @@ import { sameContent, queuePush, queueDelete, setApplier, setPuller, setConflict
 import { createBigStore } from "./idbStore.js";
 import { trashPut } from "./trashModel.js";
 import { degreePc } from "./chordLib.js";
-import { effectiveHouses, expandSong, repeatSections } from "./chartPlayback.js";
+import { effectiveHouses, expandWithPass, repeatSections } from "./chartPlayback.js";
 import { getT, fmt } from "../i18n/getT.js";
 
 // 和弦谱（8pu 式功能谱）歌曲模型与本地存储
@@ -14,7 +14,7 @@ import { getT, fmt } from "../i18n/getT.js";
 // measure = { id, section?: 段落标记, lyrics?: 按小节歌词, lyricsBold?: [[start,end),...](加粗区间,升序合并不重叠),
 //   repeatTimes?: 反复遍数(>1,配合 endBar='repeatEnd';缺省=标准 2 遍),
 //   repeatStart?: true(小节前有反复开始线), endBar: 'single'|'double'|'repeatEnd'|'final',
-//   house?: 1|2(结尾), slots: [slot] × 拍数,
+//   house?: 1|2(结尾), houseEnd?: true(结尾止：结尾段到此小节为止), slots: [slot] × 拍数,
 //   alt2Lyrics?/alt2LyricsBold?/alt2Section?/alt2Tint?/alt2LineBreak?: 第 2 遍独有的歌词/段落标记/标色/换行
 //     (收起反复时两遍这些属性不同的产物),
 //   unfold?: { id, pass, part } 展开态反复块的成员标记(见文件末「反复段展开 / 收起」) }
@@ -281,8 +281,10 @@ export function insertBeatInSong(song, mi, si) {
 	if (last.slots.length > cap) {
 		const overflow = last.slots.splice(cap);
 		const extra = { ...createMeasure(cap), slots: overflow, endBar: last.endBar, house: last.house ?? null };
+		if (last.houseEnd) extra.houseEnd = true; // 结尾止跟曲尾走
 		last.endBar = "single";
 		last.house = null;
+		delete last.houseEnd;
 		measures.push(extra);
 	}
 	return { ...song, measures };
@@ -308,6 +310,7 @@ export function deleteBeatInSong(song, mi, si) {
 	if (prev && last.slots.every(s => s.kind === "empty") && measures.length > 1) {
 		prev.endBar = last.endBar;
 		prev.house = last.house ?? prev.house;
+		if (last.houseEnd) prev.houseEnd = true;
 		measures.pop();
 	}
 	return { ...song, measures };
@@ -358,6 +361,26 @@ const sameJson = (a, b) => canon(a) === canon(b);
 const contentSig = (m) => canon({ ...m, id: undefined, unfold: undefined, lineBreak: undefined });
 const sameKey = (x, y) => x.keyRoot === y.keyRoot && x.keyMinor === y.keyMinor && x.keyLetter === y.keyLetter && x.keyAcc === y.keyAcc;
 
+// 展开态成员的规范遍次（每小节一个数，非成员 = 0）。旧版展开把「‖: [1.] :‖ [2.]」这种第 2 遍开头全是被跳过小节的块
+// 整块标成了第 1 遍（序列里看不出回跳）；同一原始遍次里「结尾 1」之后紧接「结尾 2」不成立（结尾 2 只在第 2 遍起演奏），
+// 从那里起按新一遍读——旧数据据此自愈，不必手工重标
+export function unfoldPasses(measures) {
+	const ms = measures || [];
+	const out = ms.map(() => 0);
+	const last = new Map(); // 块 id → 最近一个成员 { raw, part, pass }
+	ms.forEach((m, i) => {
+		const u = m?.unfold;
+		if (!u) return;
+		const raw = u.pass || 1, part = u.part || "A";
+		const c = last.get(u.id);
+		let pass = raw;
+		if (part === "2" && c && c.raw === raw && (c.part === "1" || (c.part === "2" && c.pass > c.raw))) pass = raw + 1;
+		last.set(u.id, { raw, part, pass });
+		out[i] = pass;
+	});
+	return out;
+}
+
 // 展开块：同 unfold.id 的首到尾；中间没标记的小节（展开后插入的）归入前一个成员的遍次与段落
 function unfoldedBlock(measures, mi) {
 	const bid = measures[mi]?.unfold?.id;
@@ -365,11 +388,12 @@ function unfoldedBlock(measures, mi) {
 	let head = -1, tail = -1;
 	measures.forEach((m, i) => { if (m?.unfold?.id === bid) { if (head < 0) head = i; tail = i; } });
 	if (head < 0) return null;
+	const passes = unfoldPasses(measures);
 	const members = [];
 	let cur = null;
 	for (let i = head; i <= tail; i++) {
 		const u = measures[i]?.unfold;
-		if (u) cur = { pass: u.pass || 1, part: u.part || "A" };
+		if (u) cur = { pass: passes[i], part: u.part || "A" };
 		if (cur) members.push({ mi: i, ...cur });
 	}
 	return { head, tail, members };
@@ -403,7 +427,7 @@ function stripAlt2(m) {
 
 // 收起用的小节底版：第 1 遍版本再去掉展开标记与遍数，记号位清零（后面按新结构重新挂）
 function foldBase(m) {
-	const { unfold, repeatTimes, ...rest } = stripAlt2(m);
+	const { unfold, repeatTimes, houseEnd, ...rest } = stripAlt2(m); // 展开态成员不携带结尾止
 	return { ...rest, repeatStart: false, house: null, endBar: m.endBar === "repeatEnd" ? "single" : m.endBar };
 }
 
@@ -501,7 +525,8 @@ function planFold(measures, mi) {
 
 // 「两段式」记法：第一段带「1.」结尾，紧接着的第二段（自己的 ‖: … :‖）带「2.」结尾——
 // 实际是同一个两结尾反复被写成了首尾相接的两段（两段各带各的和弦/和弦图，如 Verse / Verse2）。
-// 两段各只收口在自己身上（第一段没有「2.」、第二段没有「1.」）才算；返回合并后的块，否则 null
+// 两段各只收口在自己身上（第一段没有「2.」、第二段没有「1.」）、且第二段有自己的共用段才算；
+// 第二段整个都是「2.」的，那是标准记法 ‖: A [1.] :‖ [2.] :‖ 多画了一条收口线，按一个块处理
 function coupledPair(eff, secs, k) {
 	const x = secs[k], y = secs[k + 1];
 	if (!x || !y || y.start !== x.end + 1) return null;
@@ -509,18 +534,20 @@ function coupledPair(eff, secs, k) {
 		for (let i = sec.start; i <= sec.end; i++) if (eff[i] === h) return true;
 		return false;
 	};
-	if (!has(x, 1) || has(x, 2) || !has(y, 2) || has(y, 1)) return null;
+	if (!has(x, 1) || has(x, 2) || !has(y, 2) || has(y, 1) || !has(y, 0)) return null;
 	return { start: x.start, end: y.end, first: x, second: y };
 }
 
-// mi 所在的可展开块：{ start, end2, seq: [{ mi, pass, part }] }（按演奏顺序）；不在任何可展开的块里 → null
-//   普通反复段：取演奏序列落在段内的部分（看到 = 听到），回跳处遍数加一；段内有小节进不了演奏序列（中途夹终止线）→ null
+// mi 所在的可展开块：{ start, end2, seq: [{ mi, pass, part }] }（按演奏顺序，pass = 引擎的实际演奏遍次）；不可展开 → null
+//   普通反复段：取演奏序列落在段内的部分（看到 = 听到）；段内有小节进不了演奏序列（中途夹终止线）→ null；
+//   序列里只有一遍 → null（没有可展开的东西——展开只会抹掉记号，而且这种块收不回去）
 //   两段式：第 1 遍 = 第一段（「1.」之前共用段、之后第一结尾），第 2 遍 = 第二段（「2.」之前共用段、之后第二结尾）
 function blockPlan(song, mi) {
 	const ms = song?.measures || [];
 	const eff = effectiveHouses(ms);
 	const secs = repeatSections(ms);
 	const skip = new Set(); // 两段式的第二段：已并入前一段的块
+	let played = null;
 	for (let k = 0; k < secs.length; k++) {
 		if (skip.has(k)) continue;
 		const pair = coupledPair(eff, secs, k);
@@ -532,46 +559,35 @@ function blockPlan(song, mi) {
 				for (let i = sec.start; i <= sec.end; i++) (eff[i] === h ? E : A).push(i);
 				return [...A.map(i => ({ mi: i, pass, part: "A" })), ...E.map(i => ({ mi: i, pass, part: String(h) }))];
 			};
-			return { start: pair.start, end2: pair.end, seq: [...split(pair.first, 1, 1), ...split(pair.second, 2, 2)] };
+			return { start: pair.start, end2: pair.end, paired: k + 1, seq: [...split(pair.first, 1, 1), ...split(pair.second, 2, 2)] };
 		}
 		const sec = secs[k];
 		if (mi < sec.start || mi > sec.end2) continue;
-		const idxs = expandSong(song).filter(i => i >= sec.start && i <= sec.end2);
-		if (!idxs.length || new Set(idxs).size !== sec.end2 - sec.start + 1) return null;
-		let pass = 1;
+		if (!played) played = expandWithPass(song);
+		const inBlk = played.filter(x => x.mi >= sec.start && x.mi <= sec.end2);
+		if (!inBlk.length || new Set(inBlk.map(x => x.mi)).size !== sec.end2 - sec.start + 1) return null;
+		if (new Set(inBlk.map(x => x.pass)).size < 2) return null;
 		return {
 			start: sec.start, end2: sec.end2,
-			seq: idxs.map((idx, j) => {
-				if (j > 0 && idxs[j] <= idxs[j - 1]) pass++;
-				return { mi: idx, pass, part: eff[idx] === 1 ? "1" : eff[idx] === 2 ? "2" : "A" };
-			})
+			seq: inBlk.map(({ mi: idx, pass }) => ({ mi: idx, pass, part: eff[idx] === 1 ? "1" : eff[idx] === 2 ? "2" : "A" }))
 		};
 	}
 	return null;
 }
 
 // 渲染用的开关表：Map<小节下标, { kind:'unfold', start, end } | { kind:'fold', head, tail }>
-//   unfold：收起态反复块的起点（含隐式起点；两段式落在第一段的起点）；普通段里有小节进不了演奏序列（中途夹终止线）时不给
+//   unfold：收起态反复块的起点（含隐式起点；两段式落在第一段的起点）；进不了演奏序列 / 只有一遍的块不给
 //   fold：展开态反复块的首小节，且结构能无损收起
 export function repeatToggles(song) {
 	const ms = song?.measures || [];
 	const out = new Map();
-	const eff = effectiveHouses(ms);
-	const secs = repeatSections(ms);
-	const seq = new Set(expandSong(song || { measures: [] }));
-	const skip = new Set();
-	secs.forEach((sec, k) => {
+	const skip = new Set(); // 两段式的第二段：一个开关管两段，落在第一段的起点
+	repeatSections(ms).forEach((sec, k) => {
 		if (skip.has(k)) return;
-		const pair = coupledPair(eff, secs, k);
-		if (pair) { // 两段式：一个开关管两段，落在第一段的起点
-			skip.add(k + 1);
-			out.set(pair.start, { kind: "unfold", start: pair.start, end: pair.end });
-			return;
-		}
-		for (let i = sec.start; i <= sec.end2; i++) {
-			if (!seq.has(i)) return;
-		}
-		out.set(sec.start, { kind: "unfold", start: sec.start, end: sec.end2 });
+		const plan = blockPlan(song, sec.start);
+		if (!plan) return;
+		if (plan.paired !== undefined) skip.add(plan.paired);
+		out.set(plan.start, { kind: "unfold", start: plan.start, end: plan.end2 });
 	});
 	ms.forEach((m, mi) => {
 		const bid = m?.unfold?.id;
@@ -593,7 +609,7 @@ export function unfoldRepeat(song, mi) {
 	const seen = new Set();
 	const out = plan.seq.map(({ mi: idx, pass, part }) => {
 		const src = ms[idx];
-		const { unfold, repeatTimes, ...rest } = pass >= 2 ? pass2Of(src) : stripAlt2(src);
+		const { unfold, repeatTimes, houseEnd, ...rest } = pass >= 2 ? pass2Of(src) : stripAlt2(src);
 		const first = !seen.has(idx);
 		seen.add(idx);
 		return {

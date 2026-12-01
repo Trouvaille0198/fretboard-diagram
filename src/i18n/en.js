@@ -260,6 +260,8 @@ export const en = {
 		barlineLabel: "Barline",
 		houseLabel: "Endings",
 		houseLabelTip: "Volta (1st / 2nd ending brackets)",
+		houseEnd: "End",
+		houseEndTip: "Ending stop: the ending ends at this measure",
 		unfoldRepeat: "Unfold repeat",
 		foldRepeat: "Fold repeat",
 		foldFailTimes: "Repeats of 3+ passes with different content can't be folded",

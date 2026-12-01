@@ -36,7 +36,7 @@ import { KeyPicker } from "./KeyPicker";
 import {
 	loadCharts, saveChart, deleteChart, createSong, createMeasure, resizeMeasure, insertBeatInSong, deleteBeatInSong,
 	KEY_LETTERS, keyPcOf, keySpellOf, keyLabelText, normalizeBoldRanges, toggleBoldRange, collectSameChordFigs,
-	FIG_SIZES, defaultFigOpts, normalizeFigOpts, repeatToggles, unfoldRepeat, foldRepeat
+	FIG_SIZES, defaultFigOpts, normalizeFigOpts, repeatToggles, unfoldRepeat, foldRepeat, unfoldPasses
 } from "../utils/chordChartModel";
 import { expandSong, effectiveHouses } from "../utils/chartPlayback";
 import { remoteIsNewer } from "../utils/syncEngine";
@@ -1636,7 +1636,7 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 		const inSel = selRange != null && mi >= selRange[0] && mi <= selRange[1];
 		// 展开态反复块：每一遍的第一小节标遍号（1. / 2. …）——收起时编号挂在结尾括线上，展开后挪到各遍开头
 		const prevU = song.measures[mi - 1]?.unfold;
-		const passNo = m.unfold && (!prevU || prevU.id !== m.unfold.id || prevU.pass !== m.unfold.pass) ? m.unfold.pass : 0;
+		const passNo = m.unfold && (!prevU || prevU.id !== m.unfold.id || uPasses[mi - 1] !== uPasses[mi]) ? uPasses[mi] : 0;
 		// 反复结束紧跟反复开始（同一条小节线，且两格同在一行）：并成标准 :||:，而不是两套符号并排
 		// 同在一行 = mi+1 不是行首（行首集合含每行小节数的整倍点 + 手动换行标记的小节）
 		const repeatJoint = m.endBar === "repeatEnd" && !!song.measures[mi + 1]?.repeatStart && !rowStartSet.has(mi + 1);
@@ -1743,7 +1743,8 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 					<div className={`cc-cell-tags${figsTags ? " in-flow" : ""}`}>
 						{/* 反复段展开/收起开关：钉在块首小节的角标带最左（反复开始处），只有图标不带字。▸=收起态，点击展开成线性小节；▾=展开态，点击收回 */}
 						{repToggle?.has(mi) ? (
-							<button className="cc-rep-toggle" aria-label={repToggle.get(mi).kind === "unfold" ? (ts.unfoldRepeat ?? "展开反复") : (ts.foldRepeat ?? "收起反复")}
+							<button className="cc-rep-toggle" title={repToggle.get(mi).kind === "unfold" ? (ts.unfoldRepeat ?? "展开反复") : (ts.foldRepeat ?? "收起反复")}
+								aria-label={repToggle.get(mi).kind === "unfold" ? (ts.unfoldRepeat ?? "展开反复") : (ts.foldRepeat ?? "收起反复")}
 								onClick={e => { e.stopPropagation(); toggleRepeat(mi); }}>
 								{repToggle.get(mi).kind === "unfold" ? "▸" : "▾"}
 							</button>
@@ -1873,6 +1874,11 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 									{h === 0 ? ts.none : h + "."}
 								</button>
 							))}
+							{/* 结尾止：结尾段到此小节为止（最后一段结尾没有反复结束线收口时用） */}
+							<button className={m.houseEnd ? "on" : ""} title={ts.houseEndTip ?? "结尾止：结尾段到此小节为止"}
+								onClick={() => patchMeasure(mi, x => { const y = { ...x }; if (y.houseEnd) delete y.houseEnd; else y.houseEnd = true; return y; })}>
+								{ts.houseEnd ?? "止"}
+							</button>
 						</div>
 						<div className="cc-menu-sep" />
 						<div className="cc-mmenu-label">{ts.keyChange}（{ts.keyChangeFrom}）</div>
@@ -1914,6 +1920,7 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 	} catch (e) { /* 防御：展开失败退回原始序 */ }
 
 	const voltaEff = effectiveHouses(song.measures); // 结尾括线按有效结尾渲染（延伸到反复结束）
+	const uPasses = unfoldPasses(song.measures); // 展开态成员的规范遍次（旧数据自愈后的遍号）
 	// 反复段展开/收起开关（仅编辑态）：收起态反复块的起点给「展开」，展开态反复块的首小节给「收起」
 	const repToggle = editing ? repeatToggles(song) : null;
 	return (
@@ -2178,7 +2185,7 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 				);
 			})() : null}
 
-			<div className="cc-build-ver" title={ts.buildVerTip}>v255</div>
+			<div className="cc-build-ver" title={ts.buildVerTip}>v258</div>
 
 
 			{dialog ? (

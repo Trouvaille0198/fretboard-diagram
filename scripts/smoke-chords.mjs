@@ -154,6 +154,11 @@ import { expandSong, buildEvents, buildPlayPlan } from "../src/utils/chartPlayba
 	A("repeatStart 从标记处回跳", eq(expandSong(rs), [0, 1, 2, 1, 2, 3]));
 	A("反复×3（repeatTimes）", eq(expandSong({ measures: [M([{}]), M([{}], { endBar: "repeatEnd", repeatTimes: 3 }), M([{}])] }), [0, 1, 0, 1, 0, 1, 2]));
 	A("反复×4", eq(expandSong({ measures: [M([{}], { endBar: "repeatEnd", repeatTimes: 4 }), M([{}], { endBar: "final" })] }), [0, 0, 0, 0, 1]));
+	const twoEnds = { measures: [
+		M([{}], { repeatStart: true }), M([{}]), M([{}], { house: 1, endBar: "repeatEnd" }), M([{}], { house: 2 }),
+		M([{}], { repeatStart: true }), M([{}]), M([{}], { house: 1, endBar: "repeatEnd" }), M([{}], { house: 2 }),
+	] };
+	A("两块连续的「反复+结尾」：第二块从第 1 遍重新起算（1. 不被跳过、:‖ 照常回跳）", eq(expandSong(twoEnds), [0, 1, 2, 0, 1, 3, 4, 5, 6, 4, 5, 7]));
 
 	console.log("== 播放引擎：事件流 ==");
 	const song1 = { timeSig: 4, bpm: 120, measures: [M([
@@ -264,7 +269,8 @@ console.log("== chartPack：工程文件往返 ==");
 		m.lyricsBold = i === 0 ? [[0, 2]] : undefined;
 		m.repeatStart = i === 8;
 		m.endBar = i === 23 ? "final" : i === 15 ? "repeatEnd" : i === 5 ? "double" : "single";
-		m.house = i === 16 ? 1 : null;
+	m.house = i === 16 ? 1 : null;
+	if (i === 17) m.houseEnd = true;
 		if (i === 15) m.repeatTimes = 3;
 		if (i === 12) { m.keyRoot = 2; m.keyMinor = false; }
 		m.tint = i % 3 === 0 ? "blue" : null;
@@ -508,7 +514,7 @@ console.log("== chordChartModel：删除一拍（插入的逆：全曲整体前�
 	const beat = (t) => ({ kind: "chord", chord: chT(t) });
 	const song2 = () => ({ ...newSong("t"), measures: [
 		{ ...createMeasure(4), slots: [beat("1"), beat("4"), beat("1"), beat("4")] },
-		{ ...createMeasure(4), endBar: "repeatEnd", house: 2, slots: [{ kind: "rest" }, beat("5"), { kind: "empty" }, { kind: "empty" }] }
+		{ ...createMeasure(4), endBar: "repeatEnd", house: 2, houseEnd: true, slots: [{ kind: "rest" }, beat("5"), { kind: "empty" }, { kind: "empty" }] }
 	] });
 	const flat = (s) => s.measures.flatMap(m => m.slots.map(x => x.kind === "chord" ? `d${x.chord.degree}` : x.kind));
 	const src = song2();
@@ -517,7 +523,7 @@ console.log("== chordChartModel：删除一拍（插入的逆：全曲整体前�
 	const ins = insertBeatInSong(song2(), 0, 1);
 	const back = deleteBeatInSong(ins, 0, 1);
 	A("插入→删除同一位置 = 回到原曲", eq(flat(back), flat(src)) && back.measures.length === 2);
-	A("小节线/结尾随内容还原", back.measures[1].endBar === "repeatEnd" && back.measures[1].house === 2);
+	A("小节线/结尾随内容还原", back.measures[1].endBar === "repeatEnd" && back.measures[1].house === 2 && back.measures[1].houseEnd === true);
 
 	// 直接删：m0 删第 2 拍（d4），后面整体前移，末尾补空拍
 	const a = deleteBeatInSong(song2(), 0, 1);
@@ -554,7 +560,7 @@ console.log("== chordChartModel：插入一拍（全曲整体后移） ==");
 	// 两小节 4/4：m0 = 1 4 1 4，m1 = rest 5 · ·（末小节挂反复终止线）
 	const song2 = () => ({ ...newSong("t"), measures: [
 		{ ...createMeasure(4), slots: [beat("1"), beat("4"), beat("1"), beat("4")] },
-		{ ...createMeasure(4), endBar: "repeatEnd", house: 2, slots: [{ kind: "rest" }, beat("5"), { kind: "empty" }, { kind: "empty" }] }
+		{ ...createMeasure(4), endBar: "repeatEnd", house: 2, houseEnd: true, slots: [{ kind: "rest" }, beat("5"), { kind: "empty" }, { kind: "empty" }] }
 	] });
 	const flat = (s) => s.measures.flatMap(m => m.slots.map(x => x.kind === "chord" ? `d${x.chord.degree}` : x.kind));
 	const src = song2();
@@ -567,7 +573,7 @@ console.log("== chordChartModel：插入一拍（全曲整体后移） ==");
 	A("末拍溢出流到下一小节开头", a.measures[1].slots[0].chord.degree === 4 && a.measures[1].slots[1].kind === "rest" && a.measures[1].slots[2].chord.degree === 5);
 	A("全曲末尾溢出的拍追加新小节", a.measures.length === 3 && a.measures[2].slots.length === 1 && a.measures[2].slots[0].kind === "empty");
 	A("内容零丢失（展平序 = 原序+一个空拍）", eq(flat(a).filter(x => x !== "empty"), before.filter(x => x !== "empty")));
-	A("终止线/结尾跟曲尾走", a.measures[2].endBar === "repeatEnd" && a.measures[2].house === 2 && a.measures[1].endBar === "single" && a.measures[1].house == null);
+	A("终止线/结尾跟曲尾走", a.measures[2].endBar === "repeatEnd" && a.measures[2].house === 2 && a.measures[2].houseEnd === true && a.measures[1].endBar === "single" && a.measures[1].house == null && a.measures[1].houseEnd == null);
 	A("纯函数不改原 song", eq(flat(src), before) && before[0] === "d1");
 
 	const b = insertBeatInSong(song2(), 0, 0);
@@ -576,7 +582,7 @@ console.log("== chordChartModel：插入一拍（全曲整体后移） ==");
 	// 末尾追加（si == 拍数，末小节加拍钮）：新拍落进自动新开的小节，终止线/结尾跟着真正的曲尾走
 	const ap = insertBeatInSong(song2(), 1, 4);
 	A("末尾追加:si=拍数 → 新小节收下新空拍", ap.measures.length === 3 && ap.measures[2].slots.length === 1 && ap.measures[2].slots[0].kind === "empty");
-	A("末尾追加:旧末小节保持满拍且让出终止线", ap.measures[1].slots.length === 4 && ap.measures[1].endBar === "single" && ap.measures[1].house == null && ap.measures[2].endBar === "repeatEnd" && ap.measures[2].house === 2);
+	A("末尾追加:旧末小节保持满拍且让出终止线", ap.measures[1].slots.length === 4 && ap.measures[1].endBar === "single" && ap.measures[1].house == null && ap.measures[1].houseEnd == null && ap.measures[2].endBar === "repeatEnd" && ap.measures[2].house === 2 && ap.measures[2].houseEnd === true);
 
 	const c = insertBeatInSong(song2(), 99, 0);
 	A("小节越界原样返回（防御）", c.measures.length === 2 && eq(flat(c), before));
@@ -826,7 +832,7 @@ console.log("== chordChartModel：插入一拍（全曲整体后移） ==");
 // 收起时主体保留第 1 遍；第 2 遍不同的拍挂在拍上（slot.alt2）、歌词另存——多段反复每一遍可以标不同的和弦与和弦图
 console.log("== chordChartModel：反复段展开 / 收起 ==");
 {
-	const { repeatToggles, unfoldRepeat, foldRepeat } = await import("../src/utils/chordChartModel.js");
+	const { repeatToggles, unfoldRepeat, foldRepeat, unfoldPasses } = await import("../src/utils/chordChartModel.js");
 	const { packChart, unpackChart, chartShareCode } = await import("../src/utils/chartPack.js");
 	const beat = (t, extra) => ({ kind: "chord", chord: chordFromDegreeToken(t), ...(extra || {}) });
 	const M = (slots, extra) => ({ ...createMeasure(4), slots, ...(extra || {}) });
@@ -961,6 +967,20 @@ console.log("== chordChartModel：反复段展开 / 收起 ==");
 		M([beat("1"), E, E, E], { repeatStart: true }), M([beat("6"), E, E, E], { house: 2 }), M([beat("4"), E, E, E], { endBar: "repeatEnd" }),
 	] });
 	A("两段式的「2.」只标了段首：仍延伸到收住本段的那条反复结束线", same(effectiveHouses(sY().measures), [0, 1, 0, 2, 2]) && repeatToggles(sY()).get(0).end === 4);
+	// 结尾止：最后一段结尾后面没有反复结束线收口时，用「止」标出段尾（含）；不标就只罩段首一格（旧谱行为不变）
+	const sZ = () => ({ id: "stop", measures: [
+		M([beat("1"), E, E, E], { repeatStart: true }), M([beat("5"), E, E, E]), M([beat("6"), E, E, E]), M([beat("4"), E, E, E]), // A：1–4
+		M([beat("1"), E, E, E], { house: 1 }), M([beat("5"), E, E, E]), M([beat("4"), E, E, E], { endBar: "repeatEnd" }), // B1：5–7
+		M([beat("6"), E, E, E], { house: 2 }), M([beat("2"), E, E, E]), M([beat("5"), E, E, E]), M([beat("1"), E, E, E], { houseEnd: true }), // B2：8–11，止
+		M([beat("3"), E, E, E]), // 结尾之后的普通内容
+	] });
+	A("A(1–4)+B1(5–7)+B2(8–11)：「止」让「2.」括线罩住 8–11，后面的内容不进括线", same(effectiveHouses(sZ().measures), [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 0]) && repeatToggles(sZ()).get(0).end === 10);
+	A("A+B1+B2 播放：A → B1 → 跳回 A → B2 → 往后", eq(expandSong(sZ()), [0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 7, 8, 9, 10, 11]));
+	A("不标「止」：「2.」只罩段首一格（旧谱行为不变）", same(effectiveHouses(sZ().measures.map(m => ({ ...m, houseEnd: undefined }))), [0, 0, 0, 0, 1, 1, 1, 2, 0, 0, 0, 0]));
+	A("「止」在中途：括线到止为止，止之后的反复结束线不归它", same(effectiveHouses([M([E], { house: 2 }), M([E], { houseEnd: true }), M([E]), M([E], { endBar: "repeatEnd" })]), [2, 2, 0, 0]));
+	const uZ = unfoldRepeat(sZ(), 0), fZ = foldRepeat(uZ, 0).song;
+	A("A+B1+B2：展开覆盖整个 B2（含止的小节），收起后括线范围不变、止清掉、事件流不变", uZ.measures.length === 16 && fZ.measures.length === 12
+		&& same(effectiveHouses(fZ.measures), effectiveHouses(sZ().measures)) && fZ.measures.every(m => !m.houseEnd) && evSig(fZ) === evSig(uZ) && evSig(uZ) === evSig(sZ()));
 
 	// 第 1 遍没有结尾而第 2 遍有（展开后删掉第一结尾）：主体最后一小节同时进两个结尾——
 	// 现有播放引擎下「2.」前面必须有「1.」才会被演奏
@@ -975,6 +995,36 @@ console.log("== chordChartModel：反复段展开 / 收起 ==");
 	A("删掉第一结尾再收起：主体最后一小节进两个结尾，事件流不变", f5.measures.length === 4 && f5.measures[0].house == null && f5.measures[0].repeatStart
 		&& f5.measures[1].house === 1 && f5.measures[1].endBar === "repeatEnd" && f5.measures[2].house === 2 && f5.measures[3].house === 2 && evSig(f5) === evSig(u5));
 	A("只有「2.」没有「1.」的谱：引擎会跳过第二结尾（现存边角），这类段不给展开开关", same(expandSong({ measures: [M([beat("1"), E, E, E], { repeatStart: true, endBar: "repeatEnd" }), M([beat("4"), E, E, E], { house: 2 })] }), [0, 0]) && kinds({ measures: [M([beat("1"), E, E, E], { repeatStart: true, endBar: "repeatEnd" }), M([beat("4"), E, E, E], { house: 2 })] }) === "");
+	// 「‖: [1.] :‖ [2.]」——第 2 遍开头全是被跳过的「1.」小节：序列里看不出回跳，遍次必须取引擎的实际演奏遍次
+	const sD = () => ({ id: "degen", measures: [
+		M([beat("1"), E, E, E], { repeatStart: true, house: 1 }), M([beat("5"), E, E, E], { house: 1 }), M([beat("4"), E, E, E], { house: 1, endBar: "repeatEnd" }),
+		M([beat("6"), E, E, E], { house: 2 }), M([beat("2"), E, E, E], { house: 2 }), M([beat("1"), E, E, E]),
+	] });
+	const uD = unfoldRepeat(sD(), 0);
+	A("「‖: [1.] :‖ [2.]」展开：结尾 2 落在第 2 遍（不是整块第 1 遍），且能收回去", same(uD.measures.slice(0, 5).map(m => m.unfold.pass + m.unfold.part), ["11", "11", "11", "22", "22"])
+		&& repeatToggles(uD).get(0)?.kind === "fold" && evSig(uD) === evSig(sD()) && same(strip(foldRepeat(uD, 0).song), strip(sD())));
+	const sS = { measures: [M([beat("1"), E, E, E], { repeatStart: true, house: 1, endBar: "repeatEnd" }), M([beat("5"), E, E, E])] };
+	A("只有一遍的块（第 2 遍整遍被跳过）：不给展开开关、展开返回 null", kinds(sS) === "" && unfoldRepeat(sS, 0) === null && same(expandSong(sS), [0, 1]));
+	// 旧版展开把「‖: [1.] :‖ [2.]」整块标成第 1 遍（线上真实谱踩到：记号被抹、收起开关消失）：读出来按新一遍自愈
+	const bad = JSON.parse(JSON.stringify(uD)); bad.measures.forEach(m => { if (m.unfold) m.unfold.pass = 1; });
+	A("旧数据自愈：同一遍里「结尾 1」之后紧接「结尾 2」读作第 2 遍", same(unfoldPasses(bad.measures), [1, 1, 1, 2, 2, 0]) && same(unfoldPasses(u1.measures), [1, 1, 2, 2, 0]));
+	A("旧数据自愈：块首给回收起开关，收起还原成 ‖: [1.] :‖ [2.]，事件流不变", repeatToggles(bad).get(0)?.kind === "fold"
+		&& same(strip(foldRepeat(bad, 0).song), strip(sD())) && evSig(foldRepeat(bad, 0).song) === evSig(bad));
+	// 收口线：‖: A [1.] :‖ [2.] :‖——结尾 2 末尾的反复结束线是整个反复块的收口线，不回跳
+	// （线上真实谱：标了它之后被当成两段式展开、收起时 A 被吞进结尾 1、收口线丢失）
+	const sC = () => ({ id: "close", measures: [
+		M([beat("1"), E, E, E], { repeatStart: true }), M([beat("5"), E, E, E]),
+		M([beat("6"), E, E, E], { house: 1 }), M([beat("4"), E, E, E], { house: 1, endBar: "repeatEnd" }),
+		M([beat("2"), E, E, E], { house: 2 }), M([beat("5"), E, E, E], { house: 2, endBar: "repeatEnd" }),
+		M([beat("1"), E, E, E]),
+	] });
+	A("收口线：‖: A [1.] :‖ [2.] :‖ 播放 A B1 A B2（结尾 2 不重弹），「2.」括线罩到收口线", same(expandSong(sC()), [0, 1, 2, 3, 0, 1, 4, 5, 6]) && same(effectiveHouses(sC().measures), [0, 0, 1, 1, 2, 2, 0]));
+	const uC = unfoldRepeat(sC(), 0), fC = foldRepeat(uC, 0).song;
+	A("收口线：整块按标准两结尾展开成 A B1 A B2（不当成两段式），开关罩到收口线，收起回标准记法、事件流不变", uC.measures.length === 9
+		&& same(uC.measures.slice(0, 8).map(m => m.unfold.pass + m.unfold.part), ["1A", "1A", "11", "11", "2A", "2A", "22", "22"])
+		&& fC.measures.length === 7 && fC.measures[2].house === 1 && fC.measures[3].endBar === "repeatEnd" && fC.measures[4].house === 2
+		&& evSig(fC) === evSig(uC) && evSig(uC) === evSig(sC()) && repeatToggles(sC()).get(0)?.end === 5);
+	A("两段式第二段末尾的 :‖ 同样是收口线：第二段（A' 结尾 2）只弹一遍", same(expandSong(pr), [0, 1, 2, 0, 1, 3, 4, 5, 6]));
 
 	// 长度 / 转调
 	const u9 = JSON.parse(JSON.stringify(u1)); u9.measures.splice(3, 0, M([beat("3"), E, E, E])); // 第 2 遍共用段多出一小节
