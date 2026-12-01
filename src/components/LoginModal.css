@@ -121,3 +121,7 @@
 .merge-ask-btns { display: flex; flex-direction: column; gap: 8px; }
 .merge-ask-no { border: 1px solid var(--app-border-strong, rgba(230,237,242,0.22)); background: transparent; color: var(--app-text-muted, #9fb2c0); border-radius: 9px; padding: 9px 0; font-size: 13px; cursor: pointer; }
 .merge-ask-no:hover { color: var(--app-text, #e8eef4); border-color: var(--app-accent, #3d8bff); }
+/* 对账弹窗：本地有云端没有的谱（或内容不同）的清单 */
+.merge-ask-list { list-style: none; margin: 0 0 16px; padding: 0; max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.merge-ask-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 10px; border-radius: 8px; background: var(--app-panel-soft, rgba(255,255,255,0.04)); font-size: 13px; color: var(--app-text, #e8eef4); }
+.merge-ask-list li span { flex: none; font-size: 11.5px; color: var(--app-text-muted, #9fb2c0); }

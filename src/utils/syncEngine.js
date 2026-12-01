@@ -33,16 +33,37 @@ export function stableStringify(value) {
 	return "{" + keys.map(k => JSON.stringify(k) + ":" + stableStringify(value[k])).join(",") + "}";
 }
 
-// 内容哈希（FNV-1a 32 位，够用且无需 crypto.subtle 的异步）
+// 同步 SHA-1（纯 JS，不走 crypto.subtle 的异步）：内容比对 / 登录对账用，与服务端 hashItem 同族。
+// 输入按 UTF-8 取字节；长度字段放在块尾（内容远小于 2^29 字节，高 32 位恒为 0）
+function sha1Hex(str) {
+	const msg = unescape(encodeURIComponent(str));
+	const l = msg.length, w = [];
+	for (let i = 0; i < l; i++) w[i >> 2] = (w[i >> 2] | 0) | (msg.charCodeAt(i) << (24 - (i % 4) * 8));
+	w[l >> 2] = (w[l >> 2] | 0) | (0x80 << (24 - (l % 4) * 8));
+	w[((l + 8) >> 6) * 16 + 15] = l * 8;
+	let h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0;
+	const rotl = (x, n) => (x << n) | (x >>> (32 - n));
+	for (let b = 0; b < w.length; b += 16) {
+		const x = [];
+		for (let i = 0; i < 16; i++) x[i] = w[b + i] | 0;
+		for (let i = 16; i < 80; i++) x[i] = rotl(x[i - 3] ^ x[i - 8] ^ x[i - 14] ^ x[i - 16], 1);
+		let a = h0, bb = h1, c = h2, d = h3, e = h4;
+		for (let i = 0; i < 80; i++) {
+			const f = i < 20 ? (bb & c) | (~bb & d) : i < 40 ? bb ^ c ^ d : i < 60 ? (bb & c) | (bb & d) | (c & d) : bb ^ c ^ d;
+			const k = i < 20 ? 0x5A827999 : i < 40 ? 0x6ED9EBA1 : i < 60 ? 0x8F1BBCDC : 0xCA62C1D6;
+			const t = (rotl(a, 5) + f + e + k + x[i]) | 0;
+			e = d; d = c; c = rotl(bb, 30); bb = a; a = t;
+		}
+		h0 = (h0 + a) | 0; h1 = (h1 + bb) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+	}
+	return [h0, h1, h2, h3, h4].map(v => (v >>> 0).toString(16).padStart(8, "0")).join("");
+}
+
+// 内容哈希（SHA-1 over 规范化 JSON，剔除易变字段；附内容长度）：内容一样 = 同一个版本
 export function contentHash(item) {
 	if (!item || typeof item !== "object") return "0";
 	const s = stableStringify(cleanForHash(item));
-	let h = 0x811c9dc5;
-	for (let i = 0; i < s.length; i++) {
-		h ^= s.charCodeAt(i);
-		h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
-	}
-	return h.toString(16) + ":" + s.length;
+	return sha1Hex(s) + ":" + s.length;
 }
 
 export function cleanForHash(item) {
@@ -149,6 +170,13 @@ export function queueDelete(table, id) {
 	saveOutbox(list);
 	emitStatus();
 	scheduleFlush(120);
+}
+
+// 撤掉某条目的待发写入 / 删除（登录对账用户选了「以云端为准」：这端的本地改动不再上传，也不留给 409 去造冲突副本）
+export function forgetQueued(table, id) {
+	const list = loadOutbox();
+	const rest = list.filter(e => !(e.table === table && e.id === id));
+	if (rest.length !== list.length) { saveOutbox(rest); emitStatus(); }
 }
 
 
@@ -336,7 +364,13 @@ export async function pullSince(table) {
 	const res = await fetch(`/api/${table}?since=${since}`, {
 		headers: { "x-auth-token": token || "", "x-client-id": clientId() }
 	});
-	if (!res.ok) throw new Error("http_" + res.status);
+	if (!res.ok) {
+		if (res.status === 401) {
+			// 会话失效：退回游客态让用户看得见（用户名从顶栏消失 + 提示），否则拉取永远 401、列表停在旧的本地数据
+			try { const { onAuthExpired } = await import("./authModel.js"); onAuthExpired && onAuthExpired(); } catch (e) { /* 忽略 */ }
+		}
+		throw new Error("http_" + res.status);
+	}
 	const data = await res.json().catch(() => ({}));
 	if (data.rev != null) setCursor(table, data.rev);
 	// 拉到的远端版本只进"见过的最高版本"账（不进自己的确认账）——

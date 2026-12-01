@@ -46,19 +46,16 @@ export async function logout() {
 }
 
 // ===== 登录时的数据交接（谱子 charts + 动图堆 clips）=====
-// 合并：本地(游客期)数据并入云端。force=true —— 用户显式点了"并入本机数据"，
-// 本机版本覆盖云端同名条目（游客期的本地编辑绝不静默丢弃）；服务端按 rev 分配新版本号。
-export async function mergeLocalToCloud(localCharts, localClips) {
-	const [c, l] = await Promise.all([
-		api("POST", "/charts/merge", { items: localCharts || [], force: true }),
-		api("POST", "/clips/merge", { items: localClips || [], force: true }),
-	]);
-	return { charts: c.items || [], clips: l.items || [], rev: c.rev || 0 };
+// 谱子不在这里合并：拉全量云端列表，交给对账（chordChartModel.diffCharts 按 id + 内容哈希比对）——
+// 本地独有的 / 内容与云端不同的谱由用户决定去留（TopNav 弹窗），不再「本机整体覆盖云端」或「云端整体覆盖本地」
+export async function pullCloudCharts() {
+	const c = await api("GET", "/charts");
+	return c.items || [];
 }
-// 只拉云端（不合并）：用于"不合并本机数据"时以账号为准覆盖本地
-export async function pullCloud() {
-	const [c, l] = await Promise.all([api("GET", "/charts"), api("GET", "/clips")]);
-	return { charts: c.items || [], clips: l.items || [] };
+// 动图堆：按版本号合并（同 id 新者胜；云端更新且本机没有更新的版本 → 保留云端），不询问
+export async function mergeClipsToCloud(localClips) {
+	const l = await api("POST", "/clips/merge", { items: localClips || [], force: false });
+	return l.items || [];
 }
 
 // 曲目增删改的云端镜像（登录时才走）。失败绝不静默：顶栏亮红点提示"云同步失败"，
@@ -105,9 +102,10 @@ export function subscribeCloud(onChange, onDeleted) {
 // 会话失效：退回游客态让用户看得见（用户名从顶栏消失），本地数据不动
 export function onAuthExpired() { logoutQuiet(); }
 
-// 会话失效静默退出（用户名从顶栏消失=可感知），本地数据不动
+// 会话失效静默退出（用户名从顶栏消失=可感知），本地数据不动；派发事件让顶栏提示「登录已过期」
 function logoutQuiet() {
 	current = null;
 	localStorage.removeItem(AUTH_KEY);
 	emit();
+	window.dispatchEvent(new CustomEvent("fretboard:auth-expired"));
 }

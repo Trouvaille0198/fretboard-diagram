@@ -1067,5 +1067,23 @@ console.log("== chordChartModel：反复段展开 / 收起 ==");
 	A("事件流：带结尾的第一段之后，第二段第 1 遍仍走主体", evSig(twoEnd) === evSig(twoEndLin));
 }
 
+console.log("== chordChartModel：登录对账（本地 vs 云端，按 id + 内容哈希） ==");
+{
+	const { diffCharts, toLocalCopy, LOCAL_SUFFIX } = await import("../src/utils/chordChartModel.js");
+	const base = () => ({ ...createSong("t"), measures: [createMeasure(4)] });
+	const c1 = base(); c1.id = "a"; const c2 = base(); c2.id = "b"; const c3 = base(); c3.id = "c";
+	const cloud = [{ ...c1, rev: 5, updatedAt: 100 }, { ...c3, rev: 7, updatedAt: 100 }];
+	const local = [{ ...c1, rev: 3, updatedAt: 1 }, { ...c2, rev: 1 }, { ...c3, rev: 7, name: "changed" }];
+	const d = diffCharts(local, cloud);
+	A("对账：同 id 同内容（rev / updatedAt 不同也算同）→ inSync；云端没有 → localOnly；同 id 内容不同 → diverged",
+		eq(d.inSync.map(x => x.id), ["a"]) && eq(d.localOnly.map(x => x.id), ["b"]) && eq(d.diverged.map(x => x.id), ["c"]));
+	const copy = toLocalCopy(d.diverged[0], 123);
+	A("本地副本：新 id、名字加「（本地）」、不带 rev", copy.id !== "c" && copy.name === "changed" + LOCAL_SUFFIX && copy.rev === undefined && copy.updatedAt === 123);
+	A("本地副本：已有后缀不重复加", toLocalCopy({ ...copy, name: "x" + LOCAL_SUFFIX }).name === "x" + LOCAL_SUFFIX);
+	const { sameContent } = await import("../src/utils/syncEngine.js");
+	A("内容哈希（SHA-1）：只差一拍的谱也算不同；键序无关", !sameContent(local[2], { ...local[2], measures: [createMeasure(4)] })
+		&& sameContent({ a: 1, b: [{ x: 1, y: 2 }] }, { b: [{ y: 2, x: 1 }], a: 1 }));
+}
+
 console.log(fail ? `\n✗ ${fail}/${n} 断言失败` : `\n✓ 全部 ${n} 项断言通过`);
 process.exit(fail ? 1 : 0);

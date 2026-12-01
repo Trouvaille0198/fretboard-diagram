@@ -259,6 +259,34 @@ export function deleteChart(id) {
 	queueDelete("charts", id); // 删除也走离线队列：断网时删除不会丢
 }
 
+// ===== 登录对账（本地谱 vs 云端谱）=====
+// 按 id 配对、按内容哈希（sameContent：SHA-1 over 规范化 JSON，忽略 rev / updatedAt）判「是否同步」：
+//   inSync     同 id 同内容
+//   localOnly  本地有、云端没有（从未上传 / 另一端删了而这端没收到）
+//   diverged   同 id 但内容不同（这端有没上传的改动，或两端各改各的）
+// 只看 id 不够：旧设备本地版本落后也会「同 id」，只看 rev 也不够：rev 只说明谁后写、不说明内容是否一样
+export function diffCharts(local, cloud) {
+	const byId = new Map((cloud || []).filter(c => c && c.id).map(c => [c.id, c]));
+	const out = { inSync: [], localOnly: [], diverged: [] };
+	(local || []).forEach(l => {
+		if (!l || !l.id) return;
+		const c = byId.get(l.id);
+		if (!c) out.localOnly.push(l);
+		else if (sameContent(c, l)) out.inSync.push(l);
+		else out.diverged.push(l);
+	});
+	return out;
+}
+
+// 保留为本地副本：新 id（原 id 归云端版本；也绕开另一端删除留下的墓碑）+ 名字后缀「（本地）」与云端版本区分
+export const LOCAL_SUFFIX = "（本地）";
+export function toLocalCopy(chart, now = Date.now()) {
+	if (!chart || !chart.id) return null;
+	const { rev, updatedAt, ...rest } = chart;
+	const name = String(rest.name || "").trim();
+	return { ...rest, id: newChartId(), name: name.endsWith(LOCAL_SUFFIX) ? name : name + LOCAL_SUFFIX, updatedAt: now };
+}
+
 // 选中槽位（编辑光标）：{ mi: 小节序, si: 槽序, half: 0|1(反拍拆分后) | null }
 export function firstEditableSlot(song) {
 	return { mi: 0, si: 0, half: null };

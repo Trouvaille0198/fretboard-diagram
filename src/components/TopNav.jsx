@@ -3,10 +3,10 @@ import { createPortal } from "react-dom";
 import { useLanguage, fmt, zh } from "../i18n";
 import { LoginModal } from "./LoginModal";
 import { Toast } from "./Toast";
-import { authUser, logout, onAuthChange, mergeLocalToCloud, pullCloud, subscribeCloud } from "../utils/authModel";
-import { loadCharts, persistCharts } from "../utils/chordChartModel";
+import { authUser, logout, onAuthChange, pullCloudCharts, mergeClipsToCloud, subscribeCloud } from "../utils/authModel";
+import { loadCharts, persistCharts, saveCharts, diffCharts, toLocalCopy, LOCAL_SUFFIX } from "../utils/chordChartModel";
 import { loadClips, persistClips } from "../utils/clipModel";
-import { onSyncStatus, pullAll, flushOutbox, resetCursors } from "../utils/syncEngine";
+import { onSyncStatus, pullAll, flushOutbox, resetCursors, forgetQueued } from "../utils/syncEngine";
 import { trashPut } from "../utils/trashModel.js";
 
 // 顶部导航（8pu 式）：logo + 三模式文字 tab + 右侧主题/语言，常驻所有页面
@@ -57,8 +57,8 @@ export function TopNav({ mode }) {
 		return () => window.removeEventListener("fretboard:toast", onToast);
 	}, []);
 
-	// 登录态变化：刷新顶栏用户名；登录成功 → 本机有游客数据则询问是否并入，没有则直接拉云端
-	const [mergeAsk, setMergeAsk] = useState(null); // { user } 待询问；null 无
+	// 登录态变化：刷新顶栏用户名；登录成功 → 对账（reconcileOnLogin）
+	const [mergeAsk, setMergeAsk] = useState(null); // { user, cloud, items: [{ id, name, kind }] } 待询问：本地有云端没有的谱；null 无
 	// 实时同步：登录期间订阅云端变更（其他浏览器/设备的写入）→ 增量拉取（?since=rev），不每次全量重拉
 	useEffect(() => {
 		if (!user) return;
@@ -102,47 +102,63 @@ export function TopNav({ mode }) {
 	useEffect(() => onAuthChange(() => {
 		const au = authUser();
 		setUser(au?.user ?? null);
-		if (au) {
-			resetCursors(); // 新账号从零开始增量对齐
-			const charts = loadCharts();
-			const clips = loadClips();
-			if (charts.length || clips.length) setMergeAsk({ user: au.user, charts: charts.length, clips: clips.length });
-			else pullAndApply();
-		}
+		if (au) reconcileOnLogin(au.user);
 	}), []);
-	const pullAndApply = () => {
-		pullCloud()
-			.then(({ charts, clips }) => {
-				persistCharts(charts); persistClips(clips);
-				resetCursors();
-				flushOutbox();
-				window.dispatchEvent(new CustomEvent("fretboard:charts-synced"));
-				window.dispatchEvent(new CustomEvent("fretboard:clips-synced"));
+	// 登录对账：谱子 = 云端全量 + 本地与云端的差异（按 id + 内容哈希，见 diffCharts）。没有差异 → 直接以云端为准落地；
+	// 有差异 → 弹窗让用户决定：保留为本地副本（另存新谱 + 名字加「（本地）」+ 照常上传）或以云端为准（本地版进回收站）。
+	// 旧做法两头都粗：「并入」= 本机整体覆盖云端（旧设备会把新版本盖掉），「不并入」= 云端整体覆盖本地（本地独有的只剩隐藏备份）
+	// 动图堆不询问：按版本号合并（同 id 新者胜）
+	const reconcileOnLogin = (user) => {
+		resetCursors(); // 新账号从零开始增量对齐
+		mergeClipsToCloud(loadClips())
+			.then(clips => { persistClips(clips); window.dispatchEvent(new CustomEvent("fretboard:clips-synced")); })
+			.catch(() => { /* 服务端不可达：保持本地，下次登录再处理 */ });
+		pullCloudCharts()
+			.then(cloud => {
+				const d = diffCharts(loadCharts(), cloud);
+				const items = [
+					...d.localOnly.map(c => ({ id: c.id, name: c.name, kind: "localOnly" })),
+					...d.diverged.map(c => ({ id: c.id, name: c.name, kind: "diverged" })),
+				];
+				if (items.length) setMergeAsk({ user, cloud, items });
+				else applyCloudCharts(cloud);
 			})
 			.catch(() => { /* 服务端不可达：保持本地，下次登录再处理 */ });
 	};
-	const doMergeLocal = () => {
-		mergeLocalToCloud(loadCharts(), loadClips())
-			.then(({ charts, clips }) => {
-				persistCharts(charts); persistClips(clips);
-				resetCursors();
-				flushOutbox();
-				window.dispatchEvent(new CustomEvent("fretboard:charts-synced"));
-				window.dispatchEvent(new CustomEvent("fretboard:clips-synced"));
-			})
-			.catch(() => { /* 同上 */ });
+	const applyCloudCharts = (charts) => {
+		persistCharts(charts);
+		resetCursors();
+		flushOutbox();
+		window.dispatchEvent(new CustomEvent("fretboard:charts-synced"));
+	};
+	// 两个选择下原 id 都归云端版本：这端对待发队列里它们的改动一并撤掉
+	const settleMergeAsk = () => {
+		const { cloud, items } = mergeAsk;
+		items.forEach(it => forgetQueued("charts", it.id));
+		return { cloud, items, localById: new Map(loadCharts().map(c => [c.id, c])) };
+	};
+	const doKeepLocal = () => {
+		const { cloud, items, localById } = settleMergeAsk();
+		const copies = items.map(it => toLocalCopy(localById.get(it.id))).filter(Boolean);
+		saveCharts(copies); // 落库 + 入队上传（新 id，不碰云端原条目）
+		const keptIds = new Set(copies.map(c => c.id));
+		applyCloudCharts([...cloud, ...loadCharts().filter(c => keptIds.has(c.id))]);
+		window.dispatchEvent(new CustomEvent("fretboard:toast", { detail: { msg: fmt(tr.keptLocalCopies, { n: copies.length, suffix: LOCAL_SUFFIX }) } }));
 		setMergeAsk(null);
 	};
-	const doNotMerge = () => {
-		// 不合并：本机数据先备份（可找回），再以账号云端为准覆盖本地
-		// 大键已迁 IndexedDB（v188）：快照走内存缓存（loadCharts/loadClips），直读 localStorage 会拿到空/旧值
-		try {
-			localStorage.setItem("fretboard-chordcharts-guest-bak", JSON.stringify(loadCharts()));
-			localStorage.setItem("fretboard-clips-guest-bak", JSON.stringify(loadClips()));
-		} catch (e) { /* 备份失败也继续 */ }
-		pullAndApply();
+	const doNotKeepLocal = () => {
+		const { cloud, items, localById } = settleMergeAsk();
+		items.forEach(it => { const c = localById.get(it.id); if (c) trashPut("charts", c); }); // 本地版进回收站（10 天可还原）
+		applyCloudCharts(cloud);
+		window.dispatchEvent(new CustomEvent("fretboard:toast", { detail: { msg: fmt(tr.droppedLocal, { n: items.length }) } }));
 		setMergeAsk(null);
 	};
+	// 会话失效被退回游客态：明确提示（否则用户以为还在登录，列表停在旧数据）
+	useEffect(() => {
+		const onExpired = () => setToast({ msg: tr.loginExpired, key: Date.now() });
+		window.addEventListener("fretboard:auth-expired", onExpired);
+		return () => window.removeEventListener("fretboard:auth-expired", onExpired);
+	}, [tr.loginExpired]);
 
 	useEffect(() => {
 		document.documentElement.setAttribute("data-theme", theme);
@@ -223,25 +239,25 @@ export function TopNav({ mode }) {
 							</div>
 						</div>
 					</div>, document.body) : null}
-				{mergeAsk ? createPortal(
-					<div className="login-modal-overlay">
-						<div className="login-modal">
-							<h2>{tr.mergeTitle}</h2>
-							<p className="merge-ask-text">
-								{fmt(tr.mergeDesc, {
-									summary: [
-										mergeAsk.charts ? fmt(tr.mergeCharts, { n: mergeAsk.charts }) : "",
-										mergeAsk.clips ? fmt(tr.mergeClips, { n: mergeAsk.clips }) : "",
-									].filter(Boolean).join(" · "),
-									user: mergeAsk.user,
-								})}
-							</p>
-							<div className="merge-ask-btns">
-								<button className="btn-primary" onClick={doMergeLocal}>{tr.mergeConfirm}</button>
-								<button className="merge-ask-no" onClick={doNotMerge}>{tr.mergeCancel}</button>
-							</div>
+			{mergeAsk ? createPortal(
+				<div className="login-modal-overlay">
+					<div className="login-modal">
+						<h2>{tr.mergeTitle}</h2>
+						<p className="merge-ask-text">{fmt(tr.mergeDesc, { n: mergeAsk.items.length, user: mergeAsk.user, suffix: LOCAL_SUFFIX })}</p>
+						<ul className="merge-ask-list">
+							{mergeAsk.items.map(it => (
+								<li key={it.id}>
+									{it.name || "—"}
+									<span>{it.kind === "diverged" ? tr.mergeKindDiverged : tr.mergeKindLocalOnly}</span>
+								</li>
+							))}
+						</ul>
+						<div className="merge-ask-btns">
+							<button className="btn-primary" onClick={doKeepLocal}>{tr.mergeConfirm}</button>
+							<button className="merge-ask-no" onClick={doNotKeepLocal}>{tr.mergeCancel}</button>
 						</div>
-					</div>, document.body) : null}
+					</div>
+				</div>, document.body) : null}
 
 				</div>
 			</header>
