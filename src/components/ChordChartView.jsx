@@ -29,7 +29,7 @@ function richLyric(text, ranges) {
 	return out;
 }
 
-import { formatInline, formatDegree, resolvedQuality, diatonicSeventh, chordFromNameToken, degreePc, effectiveEnharmonic } from "../utils/chordLib";
+import { formatInline, formatDegree, resolvedQuality, diatonicSeventh, chordFromNameToken, degreePc, effectiveEnharmonic, sus4Quality } from "../utils/chordLib";
 import { createPortal } from "react-dom";
 import { ChordSign } from "./ChordSign";
 import { KeyPicker } from "./KeyPicker";
@@ -830,7 +830,8 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 			let next = null;
 			if (QUALITY_KEYS[k]) {
 				const q = QUALITY_KEYS[k];
-				next = { ...activeChord, quality: (activeChord.quality === q && q === "m") ? "" : q };
+				const nextQ = q === "sus4" ? sus4Quality(activeChord.quality || "") : q;
+				next = { ...activeChord, quality: (activeChord.quality === q && q === "m") ? "" : nextQ };
 			} else if (k === "b") next = { ...activeChord, acc: -1 };
 			else if (k === "#") next = { ...activeChord, acc: 1 };
 			else if (k === "/") {
@@ -2186,7 +2187,7 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 				);
 			})() : null}
 
-			<div className="cc-build-ver" title={ts.buildVerTip}>v261</div>
+			<div className="cc-build-ver" title={ts.buildVerTip}>v262</div>
 
 
 			{dialog ? (

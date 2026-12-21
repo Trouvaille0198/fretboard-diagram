@@ -122,6 +122,7 @@ checkVoicing("1aug", C, "Caug 无表质量");
 checkVoicing("6m7", G, "Em7");
 checkVoicing("1", Dm, "Dm 调裸 1 = Dm");
 checkVoicing("5/7", C, "G/B 斜杠");
+checkVoicing("57sus4", C, "G7sus4 属七挂四");
 // 移调一致性：同一和弦对象换 viewKey 求按法 → 音集整体平移
 {
 	const chord = chordFromDegreeToken("1");
@@ -205,7 +206,7 @@ import { expandSong, buildEvents, buildPlayPlan } from "../src/utils/chartPlayba
 // ===== 变化音（alt）与新质量：maj9/m9/m7-5/dim7 + 7b9b13 这类叠加 =====
 console.log("== chordLib：变化音与新质量 ==");
 {
-	const { chordPcs, chordMidi, formatDegree, formatInline, formatName, formatChord, sameChord, chordFromDegreeToken, ALT_ORDER } =
+	const { chordPcs, chordMidi, formatDegree, formatInline, formatName, formatChord, sameChord, chordFromDegreeToken, ALT_ORDER, sus4Quality } =
 		await import("../src/utils/chordLib.js");
 	const c7b9b13 = { degree: 5, acc: 0, quality: "7", alt: ["b9", "b13"], bass: null };
 	const pcs = chordPcs(c7b9b13, C);
@@ -248,6 +249,19 @@ console.log("== chordLib：变化音与新质量 ==");
 			&& formatDegree({ degree: 5, acc: 0, quality: "7", bass: null, alt: ["9", "b9", "b13"] }) === "579b9b13");
 		A("强力和弦 5：pcs 与记号", eq(chordPcs({ degree: 1, quality: "5" }, C).pcs, [0, 7])
 			&& formatInline({ degree: 1, acc: 0, quality: "5", bass: null }, "degree", C) === "15");
+		A("属七挂四 7sus4：pcs = 1 4 5 ♭7（无三音）", eq(chordPcs({ degree: 5, quality: "7sus4" }, C).pcs, [0, 2, 5, 7]),
+			JSON.stringify(chordPcs({ degree: 5, quality: "7sus4" }, C).pcs));
+		A("7sus4 三模式显示与 token 往返",
+			formatName({ degree: 5, quality: "7sus4" }, C) === "G7sus4"
+			&& formatDegree({ degree: 5, quality: "7sus4" }) === "57sus4"
+			&& formatInline({ degree: 5, quality: "7sus4" }, "degree", C) === "57sus4"
+			&& formatChord({ degree: 5, quality: "7sus4" }, "roman", C) === "V 7sus4"
+			&& chordSignParts({ degree: 5, quality: "7sus4" }, "degree", C).suffix === "7sus4"
+			&& eq(chordFromDegreeToken("57sus4"), { degree: 5, acc: 0, quality: "7sus4", bass: null })
+			&& eq(chordFromNameToken("G7sus4", C), { degree: 5, acc: 0, quality: "7sus4", bass: null }));
+		A("sus4 叠加：7 → 7sus4、9 → 9sus4，其余仍 sus4",
+			sus4Quality("7") === "7sus4" && sus4Quality("9") === "9sus4"
+			&& sus4Quality("") === "sus4" && sus4Quality("m7") === "sus4" && sus4Quality("7sus4") === "sus4");
 }
 
 // 工程文件（.fbchart）往返：MusicXML 装不下的应用私有状态必须一个不丢

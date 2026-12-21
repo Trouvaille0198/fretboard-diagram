@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { zh } from "../i18n";
-import { formatName, ALT_ORDER } from "../utils/chordLib";
+import { formatName, ALT_ORDER, sus4Quality } from "../utils/chordLib";
 import { ChordSign } from "./ChordSign";
 
-// 质量按钮：常用族在前，扩展族在后（一次全部平铺，19 种三行放得下）
+// 质量按钮：常用族在前，扩展族在后（一次全部平铺）
 // 质量按族分组，一行一族（标签列 + 7 列对齐网格）：三 / 七 / 九 / 挂留
 const QUALITY_GROUPS = [
 	{ key: "qTriad", items: [
@@ -17,7 +17,7 @@ const QUALITY_GROUPS = [
 		{ q: "9", label: "9" }, { q: "m9", label: "m9" }, { q: "maj9", label: "maj9" }, { q: "add9", label: "add9" }, { q: "13", label: "13" }, { q: "9sus4", label: "9sus4" }
 	] },
 	{ key: "qSus", items: [
-		{ q: "sus4", label: "sus4" }, { q: "sus2", label: "sus2" }
+		{ q: "sus4", label: "sus4" }, { q: "sus2", label: "sus2" }, { q: "7sus4", label: "7sus4" }
 	] }
 ];
 const ACCS = [
@@ -106,10 +106,15 @@ export function ChordPopup({ song, viewKey, unit, typedHint, canSplit, onPatchUn
 						{QUALITY_GROUPS.map(g => (
 							<div className="cc-cp-qgroup" key={g.key}>
 								<span className="cc-cp-qlabel">{ts[g.key] ?? g.key}</span>
-								{g.items.map(({ q, label }) => (
-									<button key={q || "M"} className={`cc-cp-q ${hasChord && (chord.quality || "") === q ? "on" : ""}`} disabled={!hasChord}
-										onClick={() => setChord({ quality: q })}>{label}</button>
-								))}
+								{g.items.map(({ q, label }) => {
+									const curQ = chord?.quality || "";
+									const on = hasChord && curQ === q;
+									const nextQ = q === "sus4" ? sus4Quality(curQ) : q;
+									return (
+										<button key={q || "M"} className={`cc-cp-q ${on ? "on" : ""}`} disabled={!hasChord}
+											onClick={() => setChord({ quality: nextQ })}>{label}</button>
+									);
+								})}
 							</div>
 						))}
 
