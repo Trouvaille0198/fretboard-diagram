@@ -2187,7 +2187,7 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 				);
 			})() : null}
 
-			<div className="cc-build-ver" title={ts.buildVerTip}>v262</div>
+			<div className="cc-build-ver" title={ts.buildVerTip}>v263</div>
 
 
 			{dialog ? (

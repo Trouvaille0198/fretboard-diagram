@@ -760,3 +760,33 @@ html[data-theme="light"] .cc-page .cc-cell-tools {
 .cc-beat .cc-glyph {
     font-size: 20px;
 }
+
+/* 移动端收紧与工具栏换行：必须放在本文件末尾——此处同名选择器晚于 chords.css 的断点块，
+   写在前面会被这里同等优先级的规则覆盖（曾导致 --cc-fig-h/score 内边距等窄屏规则失效） */
+@media (max-width: 640px) {
+    .cc-page { --cc-beat-gap: 3px; --cc-fig-h: 64px; }
+    .cc-page .cc-body { padding: 2px; box-sizing: border-box; }
+    /* 左内边距让出行号（.cc-line-no 左移 18px，6px 会把它裁出视口） */
+    .cc-page .cc-score { padding: 6px 6px 6px 18px; }
+    /* 歌名定宽 280px + 内边距在 320px 屏内会横向溢出裁掉右侧 */
+    .cc-page .cc-score-title { box-sizing: border-box; max-width: 100%; }
+    .cc-page .cc-cell { padding: 2px 5px 2px 5px; }
+    .cc-page .cc-tooltabs button { padding: 5px 8px 4px; }
+    .cc-page .cc-cell-lyrics,
+    .cc-page .cc-lyrics-rich { font-size: var(--app-fs-2xs); }
+
+    /* 窄屏工具行：允许换行，不再把右侧按钮挤出视口裁掉 */
+    .cc-page .cc-tabs-row { flex-wrap: wrap; gap: 4px 8px; padding: 4px 0 4px; }
+    .cc-page .cc-toolbar .cc-flex,
+    .cc-page .cc-preview-bar .cc-flex { display: none; }
+    /* 首行 = 页签 + ⋯/¶（贴右），设置条整行落到第二行 */
+    .cc-page .cc-score-meta { order: 3; flex: 0 0 100%; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+    .cc-page .cc-compact-btn { margin-left: 0; }
+    .cc-page .cc-more-wrap,
+    .cc-page .cc-nav-wrap { margin-left: auto; }
+    .cc-page .cc-more-wrap ~ .cc-nav-wrap { margin-left: 0; }
+    .cc-page .cc-preview-bar { flex-wrap: wrap; gap: 6px 8px; padding: 8px 8px 0; }
+    .cc-page .cc-preview-bar .cc-display-seg { margin-left: 0; padding-left: 0; border-left: none; }
+    .cc-page .cc-preview-bar .button { padding: 0 8px; }
+    .cc-page .cc-display-seg button { padding: 4px 8px; }
+}

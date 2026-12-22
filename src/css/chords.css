@@ -62,6 +62,7 @@
     font-size: 13.5px;
     padding: 7px 16px 6px;
     border-bottom: 2px solid transparent;
+    white-space: nowrap;
 }
 
 .cc-tooltabs button:hover {
@@ -835,20 +836,9 @@
     .cc-copybar { flex-wrap: wrap; gap: 4px 8px; padding: 6px 10px; font-size: var(--app-fs-sm); }
     .cc-copybar-state { white-space: normal; line-height: 1.5; }
     .app-main { padding: 2px !important; } /* lint-allow-important 断点承载层（实证：删后移动端布局变化，勿动） */
-    .cc-page .cc-body { padding: 2px; }
-    .cc-page .cc-score { padding: 6px 6px 6px; }
-    .cc-cell { padding: 2px 5px 2px 5px; }
-    .cc-page { --cc-beat-gap: 3px; }
-    .cc-page .cc-tooltabs button { padding: 5px 8px 4px; }
-    .cc-score-head { gap: 4px; }
 
     /* 拍格和弦记号全是固定 px（deg 24/num 19…），窄屏拍格变窄会溢出——整体等比缩（同钢琴 v125 zoom 方案） */
     .cc-beat .csign, .cc-beat .cc-glyph { zoom: 0.78; }
-    .cc-cell-lyrics { font-size: var(--app-fs-2xs); }
-    /* 窄屏图被拍格宽度夹住（~40px），行高再高也只是留白——维持原 108，不多占竖向空间 */
-    .cc-page { --cc-fig-h: 64px; }
-    /* 歌词加粗覆盖层跟随窄屏歌词字号（.cc-cell-lyrics 同款降档） */
-    .cc-page .cc-lyrics-rich { font-size: var(--app-fs-2xs); }
 }
 
 /* 641-800px（横屏手机/小平板）：拍格仍偏窄，记号轻缩一档 */
@@ -2750,11 +2740,16 @@ html[data-theme="light"] .button.sm.edit-enter {
 .cc-preview-bar {
     max-width: 1560px;
     width: 100%;
+    box-sizing: border-box;
     margin: 0 auto;
     padding: 12px 16px 0;
     display: flex;
     align-items: center;
     gap: 10px;
+}
+
+.cc-preview-bar .button {
+    white-space: nowrap;
 }
 
 .cc-preview-tabs {
@@ -2783,6 +2778,7 @@ html[data-theme="light"] .button.sm.edit-enter {
     font-size: var(--app-fs-md);
     padding: 6px 16px;
     cursor: pointer;
+    white-space: nowrap;
 }
 
 .cc-preview-tabs button.on {
