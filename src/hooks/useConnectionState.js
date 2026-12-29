@@ -25,10 +25,22 @@ export const CONNECTION_PRESETS = [
     }
 ];
 
+// 推弦：单音标记工具（不是两点连线预设），并入 DRAW_PRESETS 供画板工具栏选用；
+// CONNECTION_PRESETS 保持三个连线样式供选中连线后的样式工具栏使用
+export const BEND_PRESET = {
+    id: 'bend',
+    type: 'bend',
+    arrowDirection: 'end',
+    strokeWidth: 3,
+    arcCurvature: 0
+};
+
+export const DRAW_PRESETS = [...CONNECTION_PRESETS, BEND_PRESET];
+
 export const DEFAULT_CONNECTION_PRESET_ID = 'line';
 
 export function getConnectionPreset(presetId) {
-    return CONNECTION_PRESETS.find(preset => preset.id === presetId) || CONNECTION_PRESETS[0];
+    return DRAW_PRESETS.find(preset => preset.id === presetId) || DRAW_PRESETS[0];
 }
 
 // 找出连线当前对应的预设；自定义样式（如手动调粗、改了弧度、反向箭头）返回 null
@@ -54,7 +66,7 @@ export function useConnectionState() {
     const [connectionPresetId, setConnectionPresetId] = useState(() => {
         try {
             const saved = localStorage.getItem('fretboard-connection-preset');
-            return CONNECTION_PRESETS.some(preset => preset.id === saved) ? saved : DEFAULT_CONNECTION_PRESET_ID;
+            return DRAW_PRESETS.some(preset => preset.id === saved) ? saved : DEFAULT_CONNECTION_PRESET_ID;
         } catch (error) {
             return DEFAULT_CONNECTION_PRESET_ID;
         }

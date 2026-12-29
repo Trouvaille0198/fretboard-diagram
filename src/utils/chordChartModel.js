@@ -109,7 +109,7 @@ export function collectSameChordFigs(measures, rootPc, quality, keyAtMi, skip = 
 					.map(k => {
 						const n = u.fig[k] || {};
 						const ghost = (!n.color || n.color === "white") && n.color2 == null;
-						return [k, n.visibility, ghost];
+						return [k, n.visibility, ghost, n.bend && n.bend.dir ? n.bend.dir : 0];
 					}).sort();
 				const conns = Object.values(u.fig.connections || {})
 					.map(c => [c.startNoteId, c.endNoteId, c.type || "line", c.ghost ? 1 : 0, c.arrowDirection || "none"]).sort();

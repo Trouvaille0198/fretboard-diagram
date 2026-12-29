@@ -476,11 +476,13 @@ export const en = {
 			"line": "Line",
 			"line-arrow": "Arrow",
 			"arc-arrow": "Arc",
+			"bend": "Bend",
 		},
 		presetTitles: {
 			"line": "Line",
 			"line-arrow": "Arrow",
 			"arc-arrow": "Arc",
+			"bend": "Bend",
 		},
 	},
 

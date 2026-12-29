@@ -1,5 +1,5 @@
 import { updateNote } from '../utils';
-import { CONNECTION_PRESETS } from '../hooks/useConnectionState';
+import { DRAW_PRESETS } from '../hooks/useConnectionState';
 
 export function createKeyboardHandler(params) {
     const {
@@ -87,7 +87,7 @@ export function createKeyboardHandler(params) {
         }
 
         // 动态编辑模式屏蔽连线快捷键（画线功能在动图编辑中让位给拖拽滑弦）
-        if (dynamic?.isDynamic && !event.ctrlKey && !event.altKey && ['Digit1', 'Digit2', 'Digit3', 'KeyS'].includes(event.code)) {
+        if (dynamic?.isDynamic && !event.ctrlKey && !event.altKey && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyS'].includes(event.code)) {
             return;
         }
 
@@ -238,22 +238,24 @@ export function createKeyboardHandler(params) {
             case 'Digit1':
             case 'Digit2':
             case 'Digit3':
+            case 'Digit4':
                 if (!event.shiftKey && !event.altKey) {
                     event.preventDefault();
                     const presetIndex = parseInt(event.code.replace('Digit', ''), 10) - 1;
-                    if (selectConnectionPreset && CONNECTION_PRESETS[presetIndex]) {
-                        selectConnectionPreset(CONNECTION_PRESETS[presetIndex].id);
+                    if (selectConnectionPreset && DRAW_PRESETS[presetIndex]) {
+                        selectConnectionPreset(DRAW_PRESETS[presetIndex].id);
                     }
                 }
                 break;
             case 'Numpad1':
             case 'Numpad2':
             case 'Numpad3':
+            case 'Numpad4':
                 if (!event.shiftKey && !event.altKey) {
                     event.preventDefault();
                     const presetIndex = parseInt(event.code.replace('Numpad', ''), 10) - 1;
-                    if (selectConnectionPreset && CONNECTION_PRESETS[presetIndex]) {
-                        selectConnectionPreset(CONNECTION_PRESETS[presetIndex].id);
+                    if (selectConnectionPreset && DRAW_PRESETS[presetIndex]) {
+                        selectConnectionPreset(DRAW_PRESETS[presetIndex].id);
                     }
                 }
                 break;

@@ -4,7 +4,7 @@ import { CONSTS } from '../constants';
 import PianoKeyboard from '../PianoKeyboard';
 import { ColorPalette } from './ColorPalette';
 import { ConnectionPresetIcon } from './ConnectionPresetIcon';
-import { CONNECTION_PRESETS } from '../hooks/useConnectionState';
+import { CONNECTION_PRESETS, DRAW_PRESETS } from '../hooks/useConnectionState';
 import { ScaleDisplay } from './ScaleDisplay';
 import { getLevel1FillColor, getLevel2Color, generateTintVariants } from '../colorConfig';
 
@@ -21,6 +21,7 @@ export function FretboardMenu({
   connectionMode,
   connectionPresetId,
   onSelectConnectionPreset,
+  allowBendPreset = true,
   onSaveSVG,
   onSaveState,
   onReset,
@@ -205,7 +206,7 @@ export function FretboardMenu({
         {/* 连线工具区域：点预设即进入连线模式，再点当前的预设退出 */}
         <div className="menu-section-panel menu-connection-panel">
           <div className="menu-connection-presets" role="group">
-            {CONNECTION_PRESETS.map(preset => (
+            {(allowBendPreset ? DRAW_PRESETS : CONNECTION_PRESETS).map(preset => (
               <button
                 key={preset.id}
                 className={`button menu-preset-button ${connectionMode && connectionPresetId === preset.id ? 'selected' : ''}`}

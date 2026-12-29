@@ -4,6 +4,7 @@
 // 视觉参数集中在 figSvg();纯 JS 无 DOM,可被 node 冒烟。
 
 import { chordPcs } from "./chordLib.js";
+import { bendGlyph, normalizeBendDir } from "./bendMark.js";
 
 // ============ 度数标签 ============
 
@@ -51,7 +52,8 @@ export function boardFigData(data, chord, viewKey) {
 		if (!m) return;
 		const string = parseInt(m[2], 10);
 		const fret = m[1] === undefined ? 0 : parseInt(m[1], 10) + 1;
-		points.push({ id, string, fret, ghost: false });
+		const bendDir = n.bend && n.bend.dir != null ? normalizeBendDir(string, n.bend.dir) : null;
+		points.push({ id, string, fret, ghost: false, ...(bendDir != null ? { bend: bendDir } : {}) });
 	});
 	// 划音幽灵起点：透明音符，只作为连线端点存在——补进点集（ghost:true），不参与品窗
 	const conns = Object.values((data && data.connections) || {});
@@ -304,6 +306,18 @@ export function figSvg(fig, opts = {}) {
 		if (arrowDirection === "start" || arrowDirection === "both") arrowAt("start");
 	});
 	// (闷音/空弦不画 ×/○ —— 传统黑点图不带圈叉标记;闷音直接不显示)
+	// 推弦记号：从本音圆点伸向弦轴方向的斜出直箭头（终点无圆点）——跟指板上的推弦同几何，按横竖图转置。
+	// 方向 dir 是弦号增量（+1 向大弦号 / -1 向小弦号），在 pt(fo,so) 里 so 随 string 递增，横竖两向天然转置。
+	const stringSpacing = G.cellS;
+	const pO = pt(0, 0), pF = pt(1, 0), pS = pt(0, stringSpacing);
+	const fretUnit = { x: pF.x - pO.x, y: pF.y - pO.y };
+	const stringUnit = { x: (pS.x - pO.x) / stringSpacing, y: (pS.y - pO.y) / stringSpacing };
+	fig.points.forEach(p => {
+		if (!p.bend) return;
+		const c = posOf(p);
+		const g = bendGlyph({ cx: c.x, cy: c.y, r: dotR(p), stringSpacing, dir: p.bend, fretUnit, stringUnit });
+		svg += `<g class="chord-bend" data-bend-dir="${p.bend}"><path d="${g.d}" fill="none" stroke="${th.link}" stroke-width="${linkStroke}" stroke-linecap="round" opacity="0.95"/><polygon points="${g.points}" fill="${th.link}" opacity="0.95"/></g>`;
+	});
 	// 点 + 度数(点径=格距固定比例);划音幽灵起点不画圈——只留箭头指向目标音（用户要求起点音不展示）
 	fig.points.forEach(p => {
 		const { x, y } = posOf(p);

@@ -1106,5 +1106,110 @@ console.log("== chordChartModel：登录对账（本地 vs 云端，按 id + 内
 		&& sameContent({ a: 1, b: [{ x: 1, y: 2 }] }, { b: [{ y: 2, x: 1 }], a: 1 }));
 }
 
+console.log("== 推弦标记：方向规则 / 画板写入 / 和弦小图渲染 / 避让几何 ==");
+{
+	const { normalizeBendDir, cycleBendDir, applyBendToData, bendGlyph, stringIndexOf } = await import("../src/utils/bendMark.js");
+	const { boardFigData, figSvg, figGeometry } = await import("../src/utils/chordFig.js");
+	const { collectSameChordFigs } = await import("../src/utils/chordChartModel.js");
+	const { compactChart, expandChart } = await import("../src/utils/chartPack.js");
+	const { CONSTS } = await import("../src/constants.js");
+
+	A("推弦方向：1弦只能往+1、6弦只能往-1，中间弦双向", normalizeBendDir(0, -1) === 1 && normalizeBendDir(5, 1) === -1 && normalizeBendDir(2, -1) === -1 && normalizeBendDir(2, 1) === 1);
+	A("推弦单击循环：中间弦 无→-1→+1→无", cycleBendDir(2, null) === -1 && cycleBendDir(2, -1) === 1 && cycleBendDir(2, 1) === null);
+	A("推弦单击循环：边缘弦只有单方向", cycleBendDir(0, null) === 1 && cycleBendDir(0, 1) === null && cycleBendDir(5, null) === -1 && cycleBendDir(5, -1) === null);
+	A("音符 id 解析弦号", stringIndexOf("o-s0") === 0 && stringIndexOf("f7-s4") === 4);
+
+	const baseData = { "f4-s2": { type: "note", color: "mono", color2: null, visibility: "visible" }, "f4-s5": { type: "note", color: "white", visibility: "transparent" } };
+	const withBend = applyBendToData(baseData, "f4-s2", -1, "transparent");
+	A("推弦写入：只改目标音、保留原颜色与亮度、不动未点亮音", withBend["f4-s2"].bend.dir === -1 && withBend["f4-s2"].color === "mono" && !withBend["f4-s5"].bend);
+	A("推弦幂等：同方向写回返回原引用（不产空撤销步）", applyBendToData(withBend, "f4-s2", -1, "transparent") === withBend);
+	A("推弦落在未点亮音上不生效（返回原引用）", applyBendToData(baseData, "f4-s5", -1, "transparent") === baseData);
+	const clearedBend = applyBendToData(withBend, "f4-s2", null, "transparent");
+	A("清除推弦后不带 bend 字段", clearedBend["f4-s2"] && !("bend" in clearedBend["f4-s2"]));
+
+	const figInput = { ...withBend, "f4-s1": { type: "note", color: "mono", visibility: "visible", bend: { dir: 1 } } };
+	const bFig = boardFigData(figInput, { degree: 2, acc: 0, quality: "m" }, C);
+	const svgBendH = figSvg(bFig, { orientation: "h", degMode: "chord" });
+	const svgBendV = figSvg(bFig, { orientation: "v", degMode: "chord" });
+	const dotCircles = s => (s.match(/<circle /g) || []).length;
+	const bendGroups = s => (s.match(/class="chord-bend"/g) || []).length;
+	A("boardFigData 把推弦方向带进可见点，不额外造点", bFig.points.length === 2 && bFig.points.some(p => p.bend === -1) && bFig.points.some(p => p.bend === 1));
+	A("小图横竖版都画推弦记号且不增加音符圆点（终点无点）", bendGroups(svgBendH) === 2 && bendGroups(svgBendV) === 2 && dotCircles(svgBendH) === 2 && svgBendH.includes("<polygon"));
+	A("小图推弦层画在圆点下层（线身从圆周长出、不叠度数文字）", svgBendH.indexOf('class="chord-bend"') < svgBendH.indexOf("<circle"));
+	A("无推弦的小图不输出推弦节点", bendGroups(figSvg(boardFigData(baseData, null, C), {})) === 0);
+
+	// 「最近同和弦」去重：推弦方向不同不算同一张图，方向相同（不同对象/键序）算同一张
+	const mkFigMeasure = (fig) => ({ ...createMeasure(4), slots: [{ kind: "chord", chord: { degree: 6, acc: 0, quality: "m" }, fig }, { kind: "empty" }, { kind: "empty" }, { kind: "empty" }] });
+	const fa = { "f4-s2": { type: "note", color: "mono", visibility: "visible", bend: { dir: -1 } } };
+	const fb = { "f4-s2": { type: "note", color: "mono", visibility: "visible", bend: { dir: 1 } } };
+	A("同和弦收集：推弦方向不同不去重、相同则去重",
+		collectSameChordFigs([mkFigMeasure(fa), mkFigMeasure(fb)], 9, "m", () => C).length === 2
+		&& collectSameChordFigs([mkFigMeasure(fa), mkFigMeasure(JSON.parse(JSON.stringify(fa)))], 9, "m", () => C).length === 1);
+
+	// chartPack 往返保留 note.bend
+	const songWithBend = { ...createSong("smoke-bend"), measures: [mkFigMeasure(withBend)] };
+	const roundTrip = expandChart(compactChart(songWithBend));
+	A("chartPack 打包/解包往返不丢音符上的 bend 字段", eq(roundTrip.measures[0].slots[0].fig, withBend));
+
+	// 避让几何不变量：推弦箭头任何一笔（含线宽一半的墨迹）都不压本音或邻弦/邻品圆点
+	const distSeg = (p, a, b) => {
+		const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1e-9;
+		let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2;
+		t = Math.max(0, Math.min(1, t));
+		return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+	};
+	// 推弦层在圆点下层：线身在本音圆内的部分被不透明圆点盖住，只量圆外可见段的墨迹；
+	// 箭头三角整体在圆外（含对本音圆也有正间隙），对其他所有圆也有正间隙
+	const glyphClearance = (g, r, strokeW, dots, selfC) => {
+		const dx = g.bx.x - g.s.x, dy = g.bx.y - g.s.y, fx = g.s.x - selfC.x, fy = g.s.y - selfC.y;
+		const a = dx * dx + dy * dy, b = 2 * (fx * dx + fy * dy), c = fx * fx + fy * fy - r * r;
+		const sq = Math.sqrt(Math.max(0, b * b - 4 * a * c));
+		const lo = Math.max(0, Math.min(1, (-b + sq) / (2 * a)));
+		const v0 = { x: g.s.x + dx * lo, y: g.s.y + dy * lo };
+		const tri = [g.e, g.p1, g.p2];
+		let minGap = Infinity;
+		for (const d of dots) {
+			const isSelf = d.x === selfC.x && d.y === selfC.y;
+			if (!isSelf) minGap = Math.min(minGap, distSeg({ x: d.x, y: d.y }, v0, g.bx) - strokeW / 2 - d.r);
+			for (let i = 0; i < 3; i++) minGap = Math.min(minGap, distSeg({ x: d.x, y: d.y }, tri[i], tri[(i + 1) % 3]) - d.r);
+		}
+		return minGap;
+	};
+	let minFigInkGap = Infinity, minScoreInkGap = Infinity, minBoardInkGap = Infinity;
+	for (const orientation of ["h", "v"])
+		for (const size of [40, 56, 112, 144, 176])
+			for (const window of [4, 10])
+				for (const deg of [true, false]) {
+					const G = figGeometry({ window, startFret: 1 }, { orientation, size, compact: size <= 44 });
+					const { pt, cell, cellS, cellF } = G;
+					const p0 = pt(0, 0), pf = pt(1, 0), ps = pt(0, cellS);
+					const fretUnit = { x: pf.x - p0.x, y: pf.y - p0.y };
+					const stringUnit = { x: (ps.x - p0.x) / cellS, y: (ps.y - p0.y) / cellS };
+					const r = (deg ? 0.42 : 0.40) * cell, strokeW = 1.5 * cell / 9;
+					const dots = [];
+					for (let s = 0; s < 6; s++) for (let f = 0; f < window; f++) dots.push({ ...pt((f + 0.5) * cellF, s * cellS), r });
+					for (const dir of [-1, 1]) {
+						const si = dir === -1 ? 1 : 0;
+						const c = pt(0.5 * cellF, si * cellS);
+						const g = bendGlyph({ cx: c.x, cy: c.y, r, stringSpacing: cellS, dir, fretUnit, stringUnit });
+						const gap = glyphClearance(g, r, strokeW, dots, { x: c.x, y: c.y });
+						minFigInkGap = Math.min(minFigInkGap, gap);
+						if (size >= 112) minScoreInkGap = Math.min(minScoreInkGap, gap);
+					}
+				}
+	// 指板（FretboardSVG）：弦距 60、品距 80、圆半径 20、线宽 3，满布邻弦/邻品音符也不压
+	{
+		const r = CONSTS.circleRadius, S = CONSTS.stringSpacing, strokeW = 3, dots = [];
+		for (let s = 0; s < 6; s++) for (let f = -2; f <= 2; f++) dots.push({ x: f * CONSTS.fretWidth, y: s * S, r });
+		for (const [si, dir] of [[0, 1], [1, -1], [1, 1], [5, -1]]) {
+			const g = bendGlyph({ cx: 0, cy: si * S, r, stringSpacing: S, dir });
+			minBoardInkGap = Math.min(minBoardInkGap, glyphClearance(g, r, strokeW, dots, { x: 0, y: si * S }));
+		}
+	}
+	A("推弦几何避让：小图全尺寸/横竖/疏密矩阵下不压任何圆点（间隙 > 0.3px）", minFigInkGap > 0.3, `minGap=${minFigInkGap.toFixed(2)}px`);
+	A("推弦几何避让：谱面标准尺寸(112/144/176)下净墨迹间隙 > 0.9px", minScoreInkGap > 0.9, `minGap=${minScoreInkGap.toFixed(2)}px`);
+	A("推弦几何避让：指板满布圆点下墨迹间隙充裕（> 4px）", minBoardInkGap > 4, `minGap=${minBoardInkGap.toFixed(2)}px`);
+}
+
 console.log(fail ? `\n✗ ${fail}/${n} 断言失败` : `\n✓ 全部 ${n} 项断言通过`);
 process.exit(fail ? 1 : 0);

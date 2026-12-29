@@ -20,6 +20,7 @@ export function createConnectionBetweenNotes({
     ghost = false,
     setData
 }) {
+    if (connectionPreset && connectionPreset.id === 'bend') return false;
     const startNoteElement = document.getElementById(startNoteId);
     let startNoteData = data[startNoteId] || { type: 'note', color: 'white', visibility: visibility };
 

@@ -476,11 +476,13 @@ export const zh = {
 			"line": "直线",
 			"line-arrow": "单向箭头",
 			"arc-arrow": "弧线箭头",
+			"bend": "推弦",
 		},
 		presetTitles: {
 			"line": "直线",
 			"line-arrow": "单向箭头",
 			"arc-arrow": "弧线箭头",
+			"bend": "推弦",
 		},
 	},
 

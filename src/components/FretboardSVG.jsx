@@ -6,6 +6,7 @@ import { LEVEL1_COLORS, LEVEL2_COLORS, getLevel1FillColor, CANVAS_COLORS } from 
 import { CONNECTION_PRESETS, matchConnectionPreset } from '../hooks/useConnectionState';
 import { ConnectionPresetIcon } from './ConnectionPresetIcon';
 import { useLanguage, zh } from '../i18n';
+import { BEND_COLOR, bendGlyph, normalizeBendDir, stringIndexOf } from '../utils/bendMark';
 
 const LEVEL1_COLOR_ORDER = Object.keys(LEVEL1_COLORS);
 const LEVEL2_COLOR_ORDER = Object.keys(LEVEL2_COLORS);
@@ -111,7 +112,8 @@ export const FretboardSVG = React.memo(function FretboardSVG({
   setData,
   setConnectionToolbarVisible,
   setSelectedConnection,
-  hideInactiveNotes
+  hideInactiveNotes,
+  bendPreview
 }) {
   const { t } = useLanguage();
   const ts = t?.svg ?? zh.svg;
@@ -295,6 +297,37 @@ export const FretboardSVG = React.memo(function FretboardSVG({
             style={{ strokeWidth: `${CONSTS.minStringSize * (i + 1)}px` }}
           />
         ))}
+      </g>
+
+      {/* 推弦记号：单音斜出直箭头（终点无圆点），画在音符下层使线身从圆周长出；pointerEvents=none 穿透到音符 */}
+      <g className="bends" pointerEvents="none">
+        {notes.map(note => {
+          const noteData = data[note.id];
+          const vis = noteData ? (noteData.visibility || visibility) : visibility;
+          if (!noteData || !noteData.bend || (vis !== 'visible' && vis !== 'selected')) return null;
+          const s = stringIndexOf(note.id);
+          if (s == null) return null;
+          const dir = normalizeBendDir(s, noteData.bend.dir);
+          const g = bendGlyph({ cx: note.x, cy: note.y, r: CONSTS.circleRadius, stringSpacing: CONSTS.stringSpacing, dir });
+          return (
+            <g key={`bend-${note.id}`} className="bend-mark" data-note={note.id} data-dir={dir}>
+              <path d={g.d} fill="none" stroke={BEND_COLOR} strokeWidth="3" strokeLinecap="round" />
+              <polygon points={g.points} fill={BEND_COLOR} />
+            </g>
+          );
+        })}
+        {bendPreview && notes.filter(n => n.id === bendPreview.noteId).map(note => {
+          const s = stringIndexOf(note.id);
+          if (s == null) return null;
+          const dir = normalizeBendDir(s, bendPreview.dir);
+          const g = bendGlyph({ cx: note.x, cy: note.y, r: CONSTS.circleRadius, stringSpacing: CONSTS.stringSpacing, dir });
+          return (
+            <g key="bend-preview" className="bend-mark-preview" opacity="0.5">
+              <path d={g.d} fill="none" stroke={BEND_COLOR} strokeWidth="3" strokeDasharray="5 4" strokeLinecap="round" />
+              <polygon points={g.points} fill={BEND_COLOR} />
+            </g>
+          );
+        })}
       </g>
 
       <g className="notes" ref={notesElementRef}>

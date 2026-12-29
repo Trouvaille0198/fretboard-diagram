@@ -4,7 +4,8 @@ import { FretboardSVG } from './FretboardSVG';
 import { UiSelect } from './UiSelect';
 import { ConnectionPresetIcon } from './ConnectionPresetIcon';
 import { FretWindowThumb } from './FretWindowThumb';
-import { CONNECTION_PRESETS, useConnectionState } from '../hooks/useConnectionState';
+import { DRAW_PRESETS, useConnectionState } from '../hooks/useConnectionState';
+import { useBendTool } from '../hooks/useBendTool';
 import { generateNotes, computeNoteName, computeNoteIndex, generateFretPath, generateStringPath, generateMarkers, getNotePosition, boardGeometry } from '../utils/fretboardCalculations';
 import { createNoteClickHandler, createNoteMouseDownHandler, createConnectionDragEndHandler } from '../handlers/noteHandlers';
 import { createSvgClickHandler, createSvgMouseMoveHandler, createSvgMouseDownHandler, createSvgContextMenuHandler } from '../handlers/svgHandlers';
@@ -181,17 +182,32 @@ export function FigBoardEditor({ initialData, chord, viewKey, onAutoSave, onClos
   ), [fretWin, data, keyRoot]);
   const getNotePositionMemo = useCallback((id) => getNotePosition(id, notes), [notes]);
 
+  const bendTool = useBendTool({
+    active: conn.connectionMode && conn.connectionPresetId === 'bend',
+    data, setData, visibility: 'transparent', svgElementRef,
+  });
+
   // —— 与普通编辑同款 handler 工厂,只是选中色恒为 mono(点亮即单色点) ——
-  const handleNoteClick = useMemo(() => createNoteClickHandler({
+  const baseNoteClick = useMemo(() => createNoteClickHandler({
     data, setData, visibility: 'transparent', selected: null, setSelected: noOp,
     selectedColorLevel: 1, selectedColor: 'mono', setSelectedColorLevel: noOp, setSelectedColor: noOp,
     connectionMode: conn.connectionMode, consumePendingBrushClick: noOp, updateNote: noOp,
   }), [data, conn.connectionMode]);
 
-  const handleNoteMouseDown = useMemo(() => createNoteMouseDownHandler({
+  const handleNoteClick = useCallback((e, noteId) => {
+    if (bendTool.handleNoteClick(e, noteId)) return;
+    baseNoteClick(e, noteId);
+  }, [bendTool, baseNoteClick]);
+
+  const baseNoteMouseDown = useMemo(() => createNoteMouseDownHandler({
     connectionMode: conn.connectionMode, data, visibility: 'transparent', notes,
     setConnectionStartNote: conn.setConnectionStartNote, setConnectionStartPosition: conn.setConnectionStartPosition, connectionDragActiveRef,
   }), [conn.connectionMode, data, notes, conn]);
+
+  const handleNoteMouseDown = useCallback((e, noteId) => {
+    if (bendTool.handleNoteMouseDown(e, noteId)) return;
+    baseNoteMouseDown(e, noteId);
+  }, [bendTool, baseNoteMouseDown]);
 
   const handleConnDragEnd = useMemo(() => createConnectionDragEndHandler({
     connectionMode: conn.connectionMode, connectionStartNote: conn.connectionStartNote, notes, data, visibility: 'transparent',
@@ -206,7 +222,7 @@ export function FigBoardEditor({ initialData, chord, viewKey, onAutoSave, onClos
     connectionMode: conn.connectionMode, connectionStartNote: conn.connectionStartNote, svgElementRef,
     setMousePosition: conn.setMousePosition, notes, data, visibility: 'transparent',
     setPreviewHoverNote: conn.setPreviewHoverNote, previewHoverNote: conn.previewHoverNote,
-    shouldBrushPaint: (e) => brushRef.current.armed && (e.buttons & 1) === 1,
+    shouldBrushPaint: (e) => brushRef.current.armed && (e.buttons & 1) === 1 && !(conn.connectionMode && conn.connectionPresetId === 'bend'),
     applyBrushPaintToNote: (noteId) => {
       if (brushRef.current.lastPaintedNoteId === noteId) return;
       brushRef.current.lastPaintedNoteId = noteId;
@@ -220,9 +236,10 @@ export function FigBoardEditor({ initialData, chord, viewKey, onAutoSave, onClos
     connectionMode: conn.connectionMode,
     startBrushPaint: (pt) => {
       brushRef.current = { armed: true, dragged: false, lastPaintedNoteId: null };
+      if (conn.connectionPresetId === 'bend') return;
       beginBoardBatch();
     },
-  }), [conn.connectionMode, beginBoardBatch]);
+  }), [conn.connectionMode, conn.connectionPresetId, beginBoardBatch]);
 
   const handleSvgClick = useMemo(() => createSvgClickHandler({
     connectionMode: conn.connectionMode, connectionStartNote: conn.connectionStartNote,
@@ -555,6 +572,7 @@ export function FigBoardEditor({ initialData, chord, viewKey, onAutoSave, onClos
             setSelectedConnection={noOp}
             hideInactiveNotes={false}
             connectionPreset={conn.connectionPreset}
+            bendPreview={bendTool.preview}
           />
           <FretWindowThumb startFret={fretWin.start} endFret={fretWin.end}
             onFretWindowChange={applyFretWin} svgRef={svgElementRef} />
@@ -564,9 +582,9 @@ export function FigBoardEditor({ initialData, chord, viewKey, onAutoSave, onClos
           <div className="figbe-side-block">
             <div className="figbe-side-title">{tf.sideConn}</div>
             <div className="figbe-presets">
-              {CONNECTION_PRESETS.map(p => (
+              {DRAW_PRESETS.map(p => (
                 <button key={p.id} className={`button ${conn.connectionMode && conn.connectionPresetId === p.id ? 'selected' : ''}`}
-                  onClick={() => conn.selectConnectionPreset(p.id)} title={tc[p.id] ?? p.id}>
+                  onClick={() => conn.selectConnectionPreset(p.id)} title={tc[p.id] ?? (p.id === 'bend' ? '推弦' : p.id)}>
                   <ConnectionPresetIcon presetId={p.id} />
                 </button>
               ))}

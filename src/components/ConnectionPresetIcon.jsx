@@ -28,6 +28,15 @@ export function ConnectionPresetIcon({ presetId, width = 30, height = 16 }) {
     );
   }
 
+  if (presetId === 'bend') {
+    return (
+      <svg width={width} height={height} viewBox={viewBox} aria-hidden="true" focusable="false">
+        <path d="M12.5 14.5 L22 4.5" {...strokeProps} />
+        <path d="M23.2 3.2 L18.2 5.5 L21.2 8.1 z" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
+
   return (
     <svg width={width} height={height} viewBox={viewBox} aria-hidden="true" focusable="false">
       <path d="M2 8 H27" {...strokeProps} />

@@ -13,6 +13,7 @@ import { generateTintVariants, getLevel1FillColor, getLevel2Color, tintAt, tintP
 import { createNoteClickHandler, createNoteContextMenuHandler, createDeleteNoteHandler, createFinishEditingHandler, createNoteMouseDownHandler, createConnectionDragEndHandler } from './handlers/noteHandlers';
 import { createSvgClickHandler, createSvgContextMenuHandler, createSvgMouseMoveHandler, createSvgMouseDownHandler, createSvgWheelHandler, createEditableKeyDownHandler, createEditableClickHandler } from './handlers/svgHandlers';
 import { createKeyboardHandler } from './handlers/keyboardHandlers';
+import { useBendTool } from './hooks/useBendTool';
 import { FretboardMenu } from './components/FretboardMenu';
 import { FretboardDock } from './components/FretboardDock';
 import { TransitionFx, ScoreBoard, boardGeometry, renderBoardImage, buildNotes } from './components/ScorePieces';
@@ -712,8 +713,9 @@ function Fretboard({ mode = 'normal' }) {
   }, [selectedColorLevel, selectedColor, beginBatch]);
 
   const shouldBrushPaint = useCallback((event) => {
+    if (connectionMode && connectionPresetId === 'bend') return false;
     return brushPaintStateRef.current.armed && (event.buttons & 1) === 1 && selectedColorLevel !== null && selectedColor !== null;
-  }, [selectedColorLevel, selectedColor]);
+  }, [selectedColorLevel, selectedColor, connectionMode, connectionPresetId]);
 
   const markBrushDragging = useCallback(() => {
     brushPaintStateRef.current.dragged = true;
@@ -837,6 +839,15 @@ function Fretboard({ mode = 'normal' }) {
     setSelectedColorLevel, setSelectedColor,
     connectionMode, consumePendingBrushClick]);
 
+  const {
+    preview: bendPreviewState,
+    handleNoteMouseDown: bendMouseDown,
+    handleNoteClick: bendClick,
+  } = useBendTool({
+    active: connectionMode && connectionPresetId === 'bend' && !dynamic.isDynamic,
+    data, setData, visibility, svgElementRef,
+  });
+
   const handleNoteClick = useCallback((event, noteId) => {
     const dyn = dynamicRef.current;
     if (dyn.isDynamic && dyn.viewMode !== 'edit') return; // 预览态只读
@@ -854,6 +865,7 @@ function Fretboard({ mode = 'normal' }) {
       }
       return;
     }
+    if (bendClick(event, noteId)) return;
     // Ctrl+点击：涂透明色（trans 幽灵音，背景色圆——独立于色系）；已是 trans 再 Ctrl+点击则熄灭复原
     if (event.ctrlKey) {
       const cur = dataRef.current[noteId] || {};
@@ -865,7 +877,7 @@ function Fretboard({ mode = 'normal' }) {
       return;
     }
     baseNoteClick(event, noteId);
-  }, [baseNoteClick, visibility, dataRef, getVividColorValue, transTool, setData]);
+  }, [baseNoteClick, visibility, dataRef, getVividColorValue, transTool, setData, bendClick]);
 
   // 按下音符：动态模式优先进入滑弦拖拽（从亮着的音拖出）；否则走连线拖拽
   const baseNoteMouseDown = useCallback(createNoteMouseDownHandler({
@@ -874,12 +886,13 @@ function Fretboard({ mode = 'normal' }) {
   }), [connectionMode, data, visibility, notes, setConnectionStartNote, setConnectionStartPosition]);
 
   const handleNoteMouseDown = useCallback((event, noteId) => {
+    if (bendMouseDown(event, noteId)) return;
     if (dynamicRef.current.isDynamic) {
       if (playingIdx !== null) setPlayingIdx(null); // 播放中按下=停止播放（否则 playing 类挡住指针，手势全失效）
       if (dynamicRef.current.beginSlideDrag(noteId)) return;
     }
     baseNoteMouseDown(event, noteId);
-  }, [baseNoteMouseDown]);
+  }, [baseNoteMouseDown, bendMouseDown]);
 
   // 中键：动态编辑态=帧内链音手势；普通模式回落分半模式切换（FretboardSVG 内联）。
   // 旧「连线拖拽中中键=切 color1↔color2 层级」已移除：连线改色改为
@@ -1829,6 +1842,7 @@ function Fretboard({ mode = 'normal' }) {
           setSelectedConnection={setSelectedConnection}
           /* 播放/静查与导出同视野："显示音符"关 = 只带激活音（ScoreBoard 导出同款） */
           hideInactiveNotes={playingBoard ? !showNotes : undefined}
+          bendPreview={bendPreviewState}
         />
         {playingIdx !== null && (playSteps.fx || []).map((fxi, k) => {
           const el = performance.now() - playStartRef.current;
@@ -2064,6 +2078,7 @@ function Fretboard({ mode = 'normal' }) {
             connectionMode={connectionMode}
             connectionPresetId={connectionPresetId}
             onSelectConnectionPreset={selectConnectionPreset}
+            allowBendPreset={false}
             onSaveSVG={saveSVGMemo}
             includeMarkers={includeMarkers}
             setIncludeMarkers={setIncludeMarkers}
