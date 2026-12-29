@@ -251,6 +251,29 @@ export function resolveNoteVisualStyle() {
 	};
 }
 
+// 谱面导出专用白纸配色（ChartExportSheet / exportChartFile）与推弦标记色——
+// 导出物固定白纸，不随应用深/浅主题变；集中在色源文件，供 lint 统一豁免与维护
+export const EXPORT_PAPER = {
+    white: '#ffffff',
+    black: '#000000',
+    ink: '#0f172a',
+    ink2: '#334155',
+    body: '#1e293b',
+    muted: '#64748b',
+    faint: '#94a3b8',
+    hairline: '#cbd5e1',
+    keyMark: '#0f766e',
+    badge: '#b45309',
+    bend: '#f3ba62',
+    tints: {
+        red: 'rgba(240, 138, 132, 0.20)',
+        blue: 'rgba(61, 139, 255, 0.15)',
+        green: 'rgba(34, 197, 94, 0.14)',
+        gold: 'rgba(243, 186, 98, 0.26)',
+    },
+    figTheme: { line: '#64748b', fret: '#cbd5e1', dot: '#1e293b', ink: '#ffffff', link: '#b45309' },
+};
+
 // 初始化CSS变量（在组件挂载时调用）
 export function initColorCSSVariables() {
     const root = document.documentElement;

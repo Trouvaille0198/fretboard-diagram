@@ -1211,5 +1211,57 @@ console.log("== 推弦标记：方向规则 / 画板写入 / 和弦小图渲染 
 	A("推弦几何避让：指板满布圆点下墨迹间隙充裕（> 4px）", minBoardInkGap > 4, `minGap=${minBoardInkGap.toFixed(2)}px`);
 }
 
+console.log("== 谱面导出：PDF 二进制装配 / 整行分页 ==");
+{
+	const { buildImagePdf, buildExportRows, packExportRows } = await import("../src/utils/pdfExport.js");
+	const dec = new TextDecoder();
+	const s = { measures: Array.from({ length: 10 }, (_, i) => ({ ...createMeasure(4), lineBreak: i === 5 })) };
+	const rows = buildExportRows(s, 4);
+	A("导出切行：每行 per 小节 + lineBreak 手动换行", eq(rows, [[0, 1, 2, 3], [4], [5, 6, 7, 8], [9]]));
+	const ranges = packExportRows([100, 100, 100, 100, 100], 250, 20);
+	A("PDF 分页：不劈行、行高+间距不超页预算、连续覆盖全部行",
+		eq(ranges, [{ start: 0, count: 2 }, { start: 2, count: 2 }, { start: 4, count: 1 }])
+		&& ranges.reduce((acc, r) => acc + r.count, 0) === 5);
+	A("PDF 分页：单行超高也独占一页不卡死", eq(packExportRows([500, 100], 200, 20), [{ start: 0, count: 1 }, { start: 1, count: 1 }]));
+
+	const mkJpeg = (fill) => { const a = new Uint8Array(64); a[0] = 0xff; a[1] = 0xd8; a.fill(fill, 2, 62); a[62] = 0xff; a[63] = 0xd9; return a; };
+	const j1 = mkJpeg(0x11), j2 = mkJpeg(0x22);
+	const pdf = buildImagePdf([{ bytes: j1, width: 2800, height: 1980 }, { bytes: j2, width: 2800, height: 1980 }], { pageWidthPt: 842, pageHeightPt: 595, title: "测试谱" });
+	const tailStr = dec.decode(pdf.subarray(pdf.length - 200));
+	const headAscii = dec.decode(pdf.map(b => (b === 10 || b === 13 || (b >= 32 && b <= 126)) ? b : 46));
+	A("PDF 头尾标记与多页计数正确", dec.decode(pdf.subarray(0, 8)) === "%PDF-1.4" && tailStr.includes("%%EOF") && headAscii.includes("/Count 2"));
+
+	const sxMatch = /startxref\n(\d+)\n%%EOF\s*$/.exec(tailStr);
+	const xrefOff = sxMatch ? Number(sxMatch[1]) : -1;
+	A("PDF startxref 精确指向 xref 表起始字节", xrefOff > 0 && dec.decode(pdf.subarray(xrefOff, xrefOff + 4)) === "xref");
+
+	const xrefText = dec.decode(pdf.subarray(xrefOff));
+	const sizeMatch = /\/Size (\d+)/.exec(xrefText);
+	const size = sizeMatch ? Number(sizeMatch[1]) : 0;
+	const entries = xrefText.split("\n").slice(2, 2 + size);
+	let offOk = entries.length === size;
+	for (let id = 1; id <= size - 1; id++) {
+		const off = Number((entries[id] || "").slice(0, 10));
+		const head = dec.decode(pdf.subarray(off, off + 32));
+		if (!head.startsWith(`${id} 0 obj\n`)) offOk = false;
+	}
+	A("PDF 所有 xref 字节偏移逐对象精确落在对象头", offOk && size === 10);
+
+	// 图像 stream：Length 精确且紧邻字节就是完整 JPEG、后跟 \nendstream（Length 差一就会让 PDF 阅读器解析崩）
+	const asciiView = dec.decode(pdf.map(b => (b === 10 || b === 13 || (b >= 32 && b <= 126)) ? b : 46));
+	const lenRe = /\/Filter \/DCTDecode \/Length (\d+) >>\nstream\n/g;
+	const matches = [...asciiView.matchAll(lenRe)];
+	let streamOk = matches.length === 2;
+	matches.forEach((m, i) => {
+		const src = i === 0 ? j1 : j2;
+		const dataStart = m.index + m[0].length;
+		const actual = pdf.subarray(dataStart, dataStart + src.length);
+		const endTail = dec.decode(pdf.subarray(dataStart + src.length, dataStart + src.length + 10));
+		if (Number(m[1]) !== src.length || endTail !== "\nendstream" || actual.some((v, k) => v !== src[k])) streamOk = false;
+	});
+	A("PDF 图像流 Length 精确且二进制逐字节嵌入无损", streamOk);
+	A("PDF 中文标题以 UTF-16BE hex 写入", asciiView.includes(`<FEFF${[..."测试谱"].map(c => c.charCodeAt(0).toString(16).padStart(4, "0")).join("")}>`));
+}
+
 console.log(fail ? `\n✗ ${fail}/${n} 断言失败` : `\n✓ 全部 ${n} 项断言通过`);
 process.exit(fail ? 1 : 0);

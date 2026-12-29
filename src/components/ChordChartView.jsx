@@ -42,6 +42,7 @@ import { expandSong, effectiveHouses } from "../utils/chartPlayback";
 import { remoteIsNewer } from "../utils/syncEngine";
 import { buildSongClip } from "../utils/chartFrames";
 import { exportMusicXml, importMusicXml } from "../utils/musicxmlChart";
+import { exportChartPng, exportChartPdf } from "../utils/exportChartFile";
 import { packChart, unpackChartBundle, chartShareCode, isChartPack } from "../utils/chartPack";
 import { createShareLink } from "../utils/shareModel";
 import { saveClip } from "../utils/clipModel";
@@ -84,14 +85,16 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 	const [cursor, setCursor] = useState({ mi: 0, si: 0, half: null });
 	const [cursorOn, setCursorOn] = useState(false); // 光标选中态：点拍点亮，点谱面外熄灭（v229 前常亮）
 	const [menuOpen, setMenuOpen] = useState(false); // 工具行「更多」菜单
+	const [previewExportOpen, setPreviewExportOpen] = useState(false); // 预览栏「导出」下拉（工程文件 / 图片 / PDF）
+	const [exportingFormat, setExportingFormat] = useState(null); // 'png' | 'pdf' | null（渲染期间防连点）
 	const [settingsOpen, setSettingsOpen] = useState(false); // 谱头「设置」面板
 	// 菜单（⚙设置 / ⋯更多 / 小节右键）：点击任何菜单外区域即关闭
 	useEffect(() => {
 		const onDocDown = (e) => {
 			if (e.target.closest(".cc-settings, .cc-settings-btn")) return;
-			if (e.target.closest(".cc-menu, .cc-more-btn")) return;
+			if (e.target.closest(".cc-menu, .cc-more-btn, .cc-export-btn")) return;
 			if (e.target.closest(".cc-mmenu")) return;
-			setSettingsOpen(false); setMenuOpen(false); setCellMenu(null);
+			setSettingsOpen(false); setMenuOpen(false); setPreviewExportOpen(false); setCellMenu(null);
 		};
 		document.addEventListener("mousedown", onDocDown);
 		return () => document.removeEventListener("mousedown", onDocDown);
@@ -146,7 +149,7 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 		if (r.bottom > innerHeight - 4) dy = innerHeight - 4 - r.bottom;
 		if (r.top + dy < 4) dy = 4 - r.top;
 		if (dx || dy) el.style.transform = `translate(${dx}px, ${dy}px)`;
-	}, [menuOpen, cellMenu, settingsOpen]);
+	}, [menuOpen, previewExportOpen, cellMenu, settingsOpen]);
 
  // 打开的小节菜单 mi
 	const [popupOpen, setPopupOpen] = useState(false); // 就地和弦面板
@@ -1038,7 +1041,7 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 			// ESC：关拍子弹层/小节右键菜单并立刻熄灭拍子+小节高亮（须在光标门控之前——右键菜单可开在无光标态）
 			if (e.key === "Escape" && !copyMode) {
 				e.preventDefault();
-				if (popupOpen || cellMenu) { setPopupOpen(false); setCellMenu(null); setCursorOn(false); }
+				if (popupOpen || cellMenu || previewExportOpen) { setPopupOpen(false); setCellMenu(null); setPreviewExportOpen(false); setCursorOn(false); }
 				return;
 			}
 			// Q = 复制模式开关，不受光标门控（点谱面空白熄灭光标后 q 失效的实测反馈）：
@@ -1185,6 +1188,36 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 	const doExportChart = async () => {
 		await downloadText(packChart(song), `${song.name || "chord-chart"}.fbchart`, "text/plain;charset=utf-8");
 		showToast(ts.exportedPack);
+	};
+
+	// 导出图片（高清 PNG 长图）/ PDF（A4 横向多页，整行分页不裁行）——白底谱面专用排版，含和弦图/反复/结尾/歌词/标色
+	// 每行小节数取曲谱自身 rowsPerLine（不随当前浏览器窗口宽窄漂移），手动换行仍生效
+	const exportRowsPerLine = () => Math.max(2, Math.min(6, song.rowsPerLine || 4));
+	const doExportPng = async () => {
+		if (exportingFormat) return;
+		setExportingFormat("png");
+		try {
+			await exportChartPng(song, { display: editing ? "degree" : previewDisplay, figOpts, per: exportRowsPerLine(), showLyrics: lyricsOn });
+			showToast(ts.exportedImage ?? "已导出图片");
+		} catch (e) {
+			showToast(fmt(ts.exportFail ?? "导出失败：{msg}", { msg: e?.message || String(e) }));
+		} finally {
+			setExportingFormat(null);
+			setPreviewExportOpen(false);
+		}
+	};
+	const doExportPdf = async () => {
+		if (exportingFormat) return;
+		setExportingFormat("pdf");
+		try {
+			const r = await exportChartPdf(song, { display: editing ? "degree" : previewDisplay, figOpts, per: exportRowsPerLine(), showLyrics: lyricsOn });
+			showToast(fmt(ts.exportedPdf ?? "已导出 PDF（共 {n} 页）", { n: r?.pageCount || 1 }));
+		} catch (e) {
+			showToast(fmt(ts.exportFail ?? "导出失败：{msg}", { msg: e?.message || String(e) }));
+		} finally {
+			setExportingFormat(null);
+			setPreviewExportOpen(false);
+		}
 	};
 
 	// MusicXML：给 MuseScore 这类通用记谱软件用的交换格式，
@@ -2035,6 +2068,8 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 										<button className="cc-menu-item danger" onClick={() => { setMenuOpen(false); removeChartById(song.id); }}>✕ {ts.delSong}</button>
 										<div className="cc-menu-sep" />
 										<button className="cc-menu-item" onClick={doExportChart}>⇩ {ts.exportPack}<small>.fbchart</small></button>
+										<button className="cc-menu-item" disabled={!!exportingFormat} onClick={doExportPng}>⇩ {ts.exportImage ?? "导出图片"}<small>.png</small></button>
+										<button className="cc-menu-item" disabled={!!exportingFormat} onClick={doExportPdf}>⇩ {ts.exportPdf ?? "导出 PDF"}<small>.pdf</small></button>
 										<button className="cc-menu-item" onClick={() => fileRef.current?.click()}>⇪ {ts.importBtn}<small>.fbchart / .musicxml</small></button>
 										<button className="cc-menu-item" onClick={promptImportCode}>{ts.importCode}</button>
 										<button className="cc-menu-item" onClick={() => { setMenuOpen(false); shareLink(); }}>🔗 {ts.shareLinkMenu}</button>
@@ -2084,7 +2119,16 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 					<span className="cc-flex" />
 					<button className="button sm" onClick={shareLink} title={ts.shareLinkTip}>🔗 {ts.shareLinkBtn}</button>
 					<button className="button sm" onClick={shareChart} title={ts.shareCodeTip}>{ts.shareBtn}</button>
-					<button className="button sm accent" onClick={doExportChart} title={ts.exportPackTip}>⇩ {ts.exportBtn}</button>
+					<span className="cc-more-wrap">
+						<button className="button sm accent cc-export-btn" onClick={() => setPreviewExportOpen(v => !v)} title={ts.exportPackTip}>⇩ {ts.exportBtn} ▾</button>
+						{previewExportOpen ? (
+							<div className="cc-menu" onClick={() => setPreviewExportOpen(false)}>
+								<button className="cc-menu-item" onClick={doExportChart}>⇩ {ts.exportPack}<small>.fbchart</small></button>
+								<button className="cc-menu-item" disabled={!!exportingFormat} onClick={doExportPng}>⇩ {ts.exportImage ?? "导出图片"}<small>.png</small></button>
+								<button className="cc-menu-item" disabled={!!exportingFormat} onClick={doExportPdf}>⇩ {ts.exportPdf ?? "导出 PDF"}<small>.pdf</small></button>
+							</div>
+						) : null}
+					</span>
 				</div>
 			) : null}
 
@@ -2187,7 +2231,7 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 				);
 			})() : null}
 
-			<div className="cc-build-ver" title={ts.buildVerTip}>v263</div>
+			<div className="cc-build-ver" title={ts.buildVerTip}>v266</div>
 
 
 			{dialog ? (

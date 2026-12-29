@@ -5,7 +5,8 @@
 // 纯几何无 DOM：FretboardSVG（指板 / 指法图编辑弹窗）与 figSvg（谱面内嵌和弦小图）共用同一公式。
 
 export const BEND_PRESET_ID = 'bend';
-export const BEND_COLOR = '#f3ba62';
+import { EXPORT_PAPER } from '../colorConfig.js';
+export const BEND_COLOR = EXPORT_PAPER.bend;
 
 export function stringIndexOf(noteId) {
 	const m = /-s(\d+)$/.exec(String(noteId || ''));
