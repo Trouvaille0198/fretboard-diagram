@@ -14,6 +14,7 @@ import { candidatesForChord, candidateToData, shapeFromBoard, builtinShapes, loa
 import { QUALITIES, formatName, degreePc } from '../utils/chordLib';
 
 const noOp = () => { };
+const cloneBoard = (d) => JSON.parse(JSON.stringify(d || {}));
 
 // 唱名（首调,相对当前调根音）:全半音表——小调自然音级(b3/b6/b7)自动落对,与小图"调内级数"体系同口径
 const SOLFEGE_REL = { 0: '1', 1: '#1', 2: '2', 3: 'b3', 4: '3', 5: '4', 6: '#4', 7: '5', 8: 'b6', 9: '6', 10: 'b7', 11: '7' };
@@ -31,7 +32,7 @@ export function FigBoardEditor({ initialData, chord, viewKey, onAutoSave, onClos
   const [data, setData] = useState(() => (initialData && Object.keys(initialData).length ? JSON.parse(JSON.stringify(initialData)) : {}));
   const dataRef = useRef(data);
   dataRef.current = data;
-  // 打开时的原图快照：形状覆盖多少次,"还原"都回到这份（还原后仍可外部 Ctrl+Z 再退）
+  // 打开时的原图快照：形状覆盖多少次,"还原"都回到这份（还原本身也进弹窗内 Ctrl+Z 历史）
   const originalRef = useRef(JSON.parse(JSON.stringify(initialData || {})));
   const sameAsOriginal = (a, b) => {
     const canon = (d) => JSON.stringify(Object.keys(d || {}).sort().flatMap(k => [k, d[k]]));
@@ -40,6 +41,76 @@ export function FigBoardEditor({ initialData, chord, viewKey, onAutoSave, onClos
 
   // 品窗：按已点亮音居中铺窗(fitFretWindow,默认 14 品);挂载后按视口容量再铺一次
   const [fretWin, setFretWin] = useState(() => fitFretWindow(initialData));
+
+  // —— 画板历史（弹窗内 Ctrl+Z / Ctrl+Shift+Z）：快照跟 data 走，data 变才记一步 ——
+  // 外层和弦谱键盘处理在弹窗打开时整体让路（figTargetRef 守卫），撤销必须在这里自己接；
+  // 纯拖品窗只回写当前步的窗口、不产生撤销步；拖染用 begin/endBoardBatch 合并为一步。
+  const histRef = useRef(null);
+  const lastDataJsonRef = useRef(null);
+  const batchingRef = useRef(false);
+  const pendingBatchRef = useRef(null);
+  const fretWinRef = useRef(fretWin);
+  fretWinRef.current = fretWin;
+  const pushHist = useCallback((nextData, nextJson) => {
+    const h = histRef.current;
+    if (!h) return;
+    const list = h.list.slice(0, h.idx + 1);
+    list.push({ data: cloneBoard(nextData), dataJson: nextJson, fretWin: fretWinRef.current });
+    if (list.length > 50) list.shift();
+    h.list = list;
+    h.idx = list.length - 1;
+  }, []);
+  React.useEffect(() => {
+    const dataJson = JSON.stringify(data);
+    if (!histRef.current) {
+      histRef.current = { list: [{ data: cloneBoard(data), dataJson, fretWin }], idx: 0 };
+      lastDataJsonRef.current = dataJson;
+      return;
+    }
+    const h = histRef.current;
+    if (dataJson === lastDataJsonRef.current) {
+      // 同一份 data：只是品窗变化（拖窗/挂载自适应），回写当前历史步的窗口
+      if (h.list[h.idx]) h.list[h.idx].fretWin = fretWin;
+      return;
+    }
+    lastDataJsonRef.current = dataJson;
+    if (batchingRef.current) {
+      pendingBatchRef.current = { data: cloneBoard(data), dataJson };
+      return;
+    }
+    pushHist(data, dataJson);
+  }, [data, fretWin, pushHist]);
+  const applyHistStep = useCallback((nextIdx) => {
+    const h = histRef.current;
+    if (!h || nextIdx < 0 || nextIdx >= h.list.length || nextIdx === h.idx) return;
+    h.idx = nextIdx;
+    const snap = h.list[nextIdx];
+    lastDataJsonRef.current = snap.dataJson;
+    setData(cloneBoard(snap.data));
+    if (snap.fretWin) setFretWin(snap.fretWin);
+  }, []);
+  const undoBoard = useCallback(() => {
+    const h = histRef.current;
+    if (h) applyHistStep(h.idx - 1);
+  }, [applyHistStep]);
+  const redoBoard = useCallback(() => {
+    const h = histRef.current;
+    if (h) applyHistStep(h.idx + 1);
+  }, [applyHistStep]);
+  const beginBoardBatch = useCallback(() => {
+    batchingRef.current = true;
+    pendingBatchRef.current = null;
+  }, []);
+  const endBoardBatch = useCallback(() => {
+    if (!batchingRef.current) return;
+    batchingRef.current = false;
+    const pending = pendingBatchRef.current;
+    pendingBatchRef.current = null;
+    if (!pending) return;
+    const h = histRef.current;
+    if (!h || pending.dataJson === h.list[h.idx]?.dataJson) return;
+    pushHist(pending.data, pending.dataJson);
+  }, [pushHist]);
 
   const svgElementRef = useRef(null);
   const [hoverNote, setHoverNote] = useState(null); // 退格熄灭用(与普通编辑同语义:点亮靠点,熄灭靠退格)
@@ -146,8 +217,12 @@ export function FigBoardEditor({ initialData, chord, viewKey, onAutoSave, onClos
   }), [conn, data, notes]);
 
   const handleSvgDown = useMemo(() => createSvgMouseDownHandler({
-    connectionMode: conn.connectionMode, startBrushPaint: (pt) => { brushRef.current = { armed: true, dragged: false, lastPaintedNoteId: null }; },
-  }), [conn.connectionMode]);
+    connectionMode: conn.connectionMode,
+    startBrushPaint: (pt) => {
+      brushRef.current = { armed: true, dragged: false, lastPaintedNoteId: null };
+      beginBoardBatch();
+    },
+  }), [conn.connectionMode, beginBoardBatch]);
 
   const handleSvgClick = useMemo(() => createSvgClickHandler({
     connectionMode: conn.connectionMode, connectionStartNote: conn.connectionStartNote,
@@ -166,12 +241,12 @@ export function FigBoardEditor({ initialData, chord, viewKey, onAutoSave, onClos
   const toolbarRef = useRef(null);
   // 拖染的松开收尾
   React.useEffect(() => {
-    const stop = () => { brushRef.current.armed = false; brushRef.current.lastPaintedNoteId = null; };
+    const stop = () => { brushRef.current.armed = false; brushRef.current.lastPaintedNoteId = null; endBoardBatch(); };
     window.addEventListener('pointerup', stop);
     window.addEventListener('pointercancel', stop);
     return () => { window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); };
-  }, []);
-  // Ctrl+D = 清空画板（普通编辑器同键位=重置；数据走自动保存链路，外层撤销可回）
+  }, [endBoardBatch]);
+  // Ctrl+D = 清空画板（普通编辑器同键位=重置；弹窗内 Ctrl+Z 可回，数据走自动保存链路）
   React.useEffect(() => {
     const onKey = (e) => {
       if (e.ctrlKey && e.code === 'KeyD') {
@@ -210,6 +285,18 @@ export function FigBoardEditor({ initialData, chord, viewKey, onAutoSave, onClos
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [hoverNote, hoveredConnectionId]);
+
+  // Ctrl+Z / Ctrl+Shift+Z = 弹窗内画板撤销/重做（输入框内让位给原生文本撤销）
+  React.useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.code !== 'KeyZ') return;
+      if (e.target instanceof Element && (e.target.isContentEditable || e.target.closest('input, textarea, select'))) return;
+      e.preventDefault();
+      if (e.shiftKey) redoBoard(); else undoBoard();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undoBoard, redoBoard]);
 
   // 连线拖拽结束挂 window
   React.useEffect(() => {
