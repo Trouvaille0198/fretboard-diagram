@@ -759,11 +759,11 @@ console.log("== chordChartModel：插入一拍（全曲整体后移） ==");
 	// 调随小节走(G 大调下同一把 Am 的音变 2/4/6);不给 key 不崩、退化为素点(FigView 必须透传 key 才有度数)
 	// 度数文本:带升降号的度数拆成两个 tspan(升降号小、数字大),这里剥标签取纯文本
 	const degTexts = (s) => [...s.matchAll(/<text [^>]*font-weight="700"[^>]*>(.*?)<\/text>/g)].map(m => m[1].replace(/<[^>]+>/g, ""));
-	const dotRadii = (s) => [...s.matchAll(/<circle [^>]*r="([\d.]+)" fill="(?:var\(--cc-fig-dot\)|#e8eef4)"\/>/g)].map(m => m[1]);
+	const dotRadii = (s) => [...s.matchAll(/<circle [^>]*r="([\d.]+)" fill="(?:var\(--cc-fig-(?:dot|root)\)|#e8eef4)"\/>/g)].map(m => m[1]);
 	const sC = figSvg(fa, { degMode: "chord" }), sS = figSvg(fa, { degMode: "scale", key: KEY });
-	// b3:升降号 tspan 字号明显小于数字 tspan(1.05r vs 1.8r),数字比原先双字同号(1.5r)更大
+	// b3:升降号 tspan 字号明显小于数字 tspan(0.90r vs 1.54r),完整落于圆点内不戳边
 	const b3 = /<tspan font-size="([\d.]+)"[^>]*>b<\/tspan><tspan font-size="([\d.]+)"[^>]*>3<\/tspan>/.exec(sC);
-	A("度数 b3:升降号小、数字大(升降号/数字 ≈ 0.58,数字 ≥ 1.8r)", !!b3 && +b3[1] / +b3[2] < 0.6 && +b3[2] >= +dotRadii(sC)[0] * 1.79);
+	A("度数 b3:升降号小、数字大(升降号/数字 ≈ 0.58,数字 ≥ 1.5r)", !!b3 && +b3[1] / +b3[2] < 0.6 && +b3[2] >= +dotRadii(sC)[0] * 1.50);
 	A("调内渲染:数字=相对 C 大调(x02210 → 3,1,6,3,6)", degTexts(sS).join(",") === "3,1,6,3,6");
 	A("调内 vs 和弦内:点径全等、点数同、仅数字不同", dotRadii(sS).join(",") === dotRadii(sC).join(",") && degTexts(sC).join(",") === "5,b3,R,5,R" && degTexts(sS).length === degTexts(sC).length);
 	A("调内渲染:数字跟着调走(G 大调 → 6,4,2,6,2)", degTexts(figSvg(fa, { degMode: "scale", key: { root: 7, minor: false } })).join(",") === "6,4,2,6,2");
@@ -1220,7 +1220,7 @@ console.log("== 推弦标记：方向规则 / 画板写入 / 和弦小图渲染 
 					const p0 = pt(0, 0), pf = pt(1, 0), ps = pt(0, cellS);
 					const fretUnit = { x: pf.x - p0.x, y: pf.y - p0.y };
 					const stringUnit = { x: (ps.x - p0.x) / cellS, y: (ps.y - p0.y) / cellS };
-					const r = (deg ? 0.42 : 0.40) * cell, strokeW = 1.20 * cell / 9;
+					const r = (deg ? 0.35 : 0.33) * cell, strokeW = 1.20 * cell / 9;
 					const dots = [];
 					for (let s = 0; s < 6; s++) for (let f = 0; f < window; f++) dots.push({ ...pt((f + 0.5) * cellF, s * cellS), r });
 					for (const dir of [-1, 1]) {

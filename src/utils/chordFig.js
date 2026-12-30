@@ -132,8 +132,11 @@ export function figGeometry(fig, opts = {}) {
 	const horizontal = opts.orientation === "h";
 	const nFrets = fig.window || 4;
 	const size = opts.size ?? (compact ? 40 : 56);
-	// 品数侧的边距要容下"白点半径 0.40c + 间隙 + 两位品数宽(~0.7c)"——品数贴网格摆会被边缘音白点盖住(白字叠白点)
-	const padLc = horizontal ? 0.88 : 1.3, padRc = 0.5;
+	// 品数侧的边距要容下"白点半径 + 间隙 + 两位品数宽"；横图高把位（无琴枕、无空弦音、非编辑态）收紧左右空边，
+	// 避免每张图左缘平白多出近一品宽的空气，既让指法图对准下方和弦，也让紧邻双图不再被压成迷你缩略图
+	const needOpenCol = (fig.startFret || 1) <= 1 || !!opts.editGrid || (fig.points || []).some(p => p.fret === 0);
+	const padLc = horizontal ? (needOpenCol ? 0.88 : 0.24) : 1.3;
+	const padRc = horizontal ? 0.28 : 0.5;
 	const padTc = horizontal ? 0.5 : 0.88, padBc = horizontal ? 1.0 : 0.5;
 	// 两轴总格数(含边距):x 轴 / y 轴
 	const unitsX = horizontal ? nFrets + padLc + padRc : 5 + padLc + padRc;
@@ -159,7 +162,7 @@ export function figGeometry(fig, opts = {}) {
 	// 边距按所在轴的格距走:x 轴边距(品数位/右留白)×x 轴格距,y 轴同理
 	const L = padLc * (horizontal ? cellF : cellS), T = padTc * (horizontal ? cellS : cellF);
 	const pt = (fo, so) => horizontal ? { x: L + fo, y: T + so } : { x: L + so, y: T + fo };
-	return { horizontal, nFrets, cell, cellS, cellF, spanS, spanF, W, H, L, T, pt, startFret: fig.startFret };
+	return { horizontal, nFrets, cell, cellS, cellF, spanS, spanF, unitsX, unitsY, W, H, L, T, pt, startFret: fig.startFret };
 }
 
 // 点击命中:svg 内像素坐标(px,py,已按 viewBox 换算) → { string, fret }(品窗格位,含空弦列) | null
@@ -189,6 +192,8 @@ export function figSvg(fig, opts = {}) {
 		fret: "var(--cc-fig-fret)",
 		dot: "var(--cc-fig-dot)",
 		ink: "var(--cc-fig-ink)",
+		rootDot: "var(--cc-fig-root)",
+		rootInk: "var(--cc-fig-root-ink)",
 		link: "var(--cc-fig-link)",
 		bend: "var(--cc-fig-bend)",
 		fretNum: "var(--cc-fig-fretnum)",
@@ -210,7 +215,7 @@ export function figSvg(fig, opts = {}) {
 	const pt = G.pt;
 	const X1 = (o) => o.x.toFixed(2), Y1 = (o) => o.y.toFixed(2);
 
-	let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="chord-fig">`;
+	let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax meet" class="chord-fig">`;
 
 	// 弦线(等宽):沿品轴方向的直线,过各自弦轴位置
 	const sw = (0.9 * cell / 9).toFixed(2);
@@ -243,8 +248,8 @@ export function figSvg(fig, opts = {}) {
 		if (degMode === "scale" && opts.key) return degreeLabel(p.string, p.fret, "scale", null, opts.key);
 		return "";
 	};
-	// 带度数的点 0.40 格:相邻弦的点之间留 0.2 格空隙(0.44 时 R 5 ♭3 三点相贴)
-	const rDeg = 0.42 * cell, rPlain = 0.40 * cell;
+	// 带度数的点 0.35 格:相邻弦的点之间留 0.30 格空隙,同品上下音符之间的连线清晰可见
+	const rDeg = 0.35 * cell, rPlain = 0.33 * cell;
 	const dotR = (p) => (degFor(p) ? rDeg : rPlain);
 	// 连线(压点下层):主板三种预设如实成形——line/line-arrow 直线;arc-arrow 弧线:两端各沿垂直于两音连线的方向
 	// 起落的 cubic(切线正对圆心,可见段始终"对着音符中心";二次曲线的控制点悬在两音中点上,短跨距时斜切圆边像没对准)。
@@ -331,26 +336,27 @@ export function figSvg(fig, opts = {}) {
 			return; // 幽灵起点只作为箭头几何端点存在（posOf 坐标仍供连线用），不画圈不标度数
 		}
 		const deg = degFor(p);
-		// 所有点(格内按弦音与琴枕外空弦音)同一套半径/字号的度数——视觉全等
+		// 所有点(格内按弦音与琴枕外空弦音)同一套半径/字号的度数——视觉全等；和弦内模式根音 R 用强调底色一眼锚定把位
 		const r = deg ? rDeg : rPlain;
-		svg += `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${r.toFixed(2)}" fill="${th.dot}"/>`;
+		const isRoot = degMode === "chord" && deg === "R";
+		const fillDot = isRoot ? th.rootDot : th.dot;
+		const fillInk = isRoot ? th.rootInk : th.ink;
+		svg += `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${r.toFixed(2)}" fill="${fillDot}"/>`;
 		if (deg) {
 			// 变化音用 ASCII b/#(与调内写法一致):♭/♯ 在 Segoe UI 等正文字体里没有字形,会掉到衬线符号字体——
 			// 又细又宽还带空隙,与粗体数字不搭;整段普通字体同字号,数字也不会被挤小
 			const label = deg.replace(/♭/g, "b").replace(/♯/g, "#");
 			const acc = /^([b#])(\d)$/.exec(label);
 			if (acc) {
-				// 带升降号的度数(b3/#4):升降号缩小(1.05r)、数字放大(1.8r,接近单字的 1.9r)——
-				// 原先两字同为 1.5r,升降号喧宾夺主、数字反而小。总墨迹宽 ≈0.55r+1.08r=1.63r,仍在点径(2r)内;
-				// 升降号用 dy 抬到数字中线附近(两者高度差的 0.35),第二个 tspan 用 dy 回到基线
-				const fsD = r * 1.8, fsA = r * 1.05;
-				const lift = (0.35 * (fsD - fsA)).toFixed(2);
-				svg += `<text x="${x.toFixed(2)}" y="${(y + fsD * 0.36).toFixed(2)}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" fill="${th.ink}" text-anchor="middle">` +
+				// 带升降号的度数(b3/#4/b7):升降号缩小(0.90r)、数字(1.54r)完整落于圆内不戳出圆缘
+				const fsD = r * 1.54, fsA = r * 0.90;
+				const lift = (0.32 * (fsD - fsA)).toFixed(2);
+				svg += `<text x="${x.toFixed(2)}" y="${(y + fsD * 0.35).toFixed(2)}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" letter-spacing="-0.03em" fill="${fillInk}" text-anchor="middle">` +
 					`<tspan font-size="${fsA.toFixed(2)}" dy="-${lift}">${acc[1]}</tspan><tspan font-size="${fsD.toFixed(2)}" dy="${lift}">${acc[2]}</tspan></text>`;
 			} else {
-				// 字号按字数顶满点径不溢出:单字 1.9r(大写高≈点径 2/3),双字 1.5r(最宽的 #4 墨迹宽≈点径 85%),更多按比例缩
-				const fs = r * (label.length === 1 ? 1.9 : label.length === 2 ? 1.5 : 3 / label.length);
-				svg += `<text x="${x.toFixed(2)}" y="${(y + fs * 0.36).toFixed(2)}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="${fs.toFixed(2)}" font-weight="700" fill="${th.ink}" text-anchor="middle">${label}</text>`;
+				// 单字 1.72r 在圆内留清透呼吸圈，双字 1.38r 不贴边
+				const fs = r * (label.length === 1 ? 1.72 : label.length === 2 ? 1.38 : 2.8 / label.length);
+				svg += `<text x="${x.toFixed(2)}" y="${(y + fs * 0.36).toFixed(2)}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="${fs.toFixed(2)}" font-weight="700" fill="${fillInk}" text-anchor="middle">${label}</text>`;
 			}
 		}
 	});

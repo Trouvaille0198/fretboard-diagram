@@ -5,7 +5,7 @@
     --cc-radius: 6px;
     --cc-radius-sm: 4px;
     --cc-ctl-h: 30px;
-    --cc-fig-h: 96px;
+    --cc-fig-h: 116px;
     --cc-beat-gap: 4px;
     flex: 1;
     align-self: stretch;
@@ -31,8 +31,11 @@
     position: sticky;
     top: 0;
     z-index: var(--z-toolbar-sticky);
-    background: var(--app-panel);
+    background: var(--app-panel-strong);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--app-border);
+    box-shadow: 0 2px 10px color-mix(in srgb, #000 12%, transparent);
     padding: 0 18px;
 }
 
@@ -539,7 +542,7 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 .cc-lines {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 28px;
 }
 
 .cc-line {
@@ -550,8 +553,8 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 
 .cc-line.brk {
     border-top: 1px solid var(--app-border);
-    padding-top: 20px;
-    margin-top: 4px;
+    padding-top: 26px;
+    margin-top: 6px;
 }
 
 .cc-line-cells {
@@ -580,17 +583,17 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 
 .cc-volta-track {
     position: relative;
-    height: 18px;
+    height: 21px;
 }
 
 .cc-volta {
     position: absolute;
     inset: 0 -4px auto -4px;
-    height: 15px;
+    height: 18px;
     border-top: 1.5px solid var(--cc-bar-ink);
-    font-size: var(--app-fs-xs);
+    font-size: var(--app-fs-sm);
     font-weight: 700;
-    line-height: 15px;
+    line-height: 18px;
     color: var(--app-text);
     padding-left: 6px;
     pointer-events: none;
@@ -619,14 +622,14 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 .cc-sectionmark {
     display: inline-flex;
     align-items: center;
-    padding: 1px 8px;
+    padding: 2px 9px;
     border-radius: var(--cc-radius-sm);
     border: 1px solid var(--cc-rehearsal-border);
     background: var(--cc-rehearsal-bg);
     color: var(--cc-accent-text);
-    font-size: var(--app-fs-xs);
+    font-size: var(--app-fs-sm);
     font-weight: 700;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.03em;
     line-height: 1.45;
     white-space: nowrap;
     user-select: none;
@@ -643,10 +646,11 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 .cc-keymark {
     display: inline-flex;
     align-items: center;
-    padding: 1px 6px;
+    padding: 2px 8px;
     border-radius: var(--cc-radius-sm);
-    font-size: var(--app-fs-xs);
+    font-size: var(--app-fs-sm);
     font-weight: 700;
+    letter-spacing: 0.02em;
     line-height: 1.45;
     color: var(--cc-key-ink);
     background: var(--cc-key-bg);
@@ -726,14 +730,15 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 }
 
 .cc-cell-figs svg {
-    height: var(--cc-fig-h);
+    height: auto;
+    max-height: var(--cc-fig-h);
     width: auto;
     max-width: 100%;
     display: block;
 }
 
 .cc-cell-figslot.paired svg {
-    height: calc(var(--cc-fig-h) * 0.82);
+    max-height: calc(var(--cc-fig-h) * 0.82);
 }
 
 /* ============ 节奏谱框带（小节线、反复点、×N、标色、行号全锚定于此） ============ */
@@ -939,7 +944,7 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
     display: flex;
     align-items: stretch;
     gap: var(--cc-beat-gap);
-    min-height: 46px;
+    min-height: 52px;
 }
 
 .cc-beat:not(.cc-beat-pair) {
@@ -980,8 +985,8 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 .cc-beat > .cc-beat-units > .cc-beat-unit:only-child:empty::after {
     content: "";
     display: block;
-    width: 4px;
-    height: 4px;
+    width: 4.5px;
+    height: 4.5px;
     border-radius: 50%;
     background: var(--cc-beat-dot);
 }
@@ -1121,7 +1126,7 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 .csign {
     position: relative;
     display: inline-flex;
-    align-items: stretch;
+    align-items: baseline;
     justify-content: center;
     max-width: 100%;
     line-height: 1;
@@ -1132,62 +1137,60 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 .csign-deg {
     font-size: inherit;
     font-weight: 700;
-    align-self: center;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
 }
 
 .csign-sfx {
-    font-size: 0.78em;
+    font-size: 0.72em;
     font-weight: 600;
-    align-self: center;
-    color: var(--app-text-muted);
+    margin-left: 1px;
+    color: color-mix(in srgb, var(--app-text) 88%, transparent);
 }
 
 .csign-sup .csign-sfx {
-    font-size: 0.62em;
+    font-size: 0.58em;
     align-self: flex-start;
-    margin: -1px 0 0 1px;
+    margin: -2px 0 0 1.5px;
 }
 
 .csign-bass {
-    font-size: 0.54em;
+    font-size: 0.58em;
     font-weight: 600;
-    color: var(--app-text-soft);
-    align-self: flex-end;
-    margin: 0 1px 1px 1px;
+    color: var(--app-text-muted);
+    margin: 0 1px 0 2px;
 }
 
 .csign-sup .csign-bass {
-    font-size: 0.48em;
+    font-size: 0.54em;
 }
 
 .csign-sm .csign-deg {
-    font-size: 0.7em;
+    font-size: 0.72em;
 }
 
 .csign-sm .csign-sfx {
-    font-size: 0.78em;
+    font-size: 0.74em;
 }
 
 .csign-sm.csign-sup .csign-sfx {
-    font-size: 0.60em;
-    margin-top: 1px;
+    font-size: 0.58em;
+    margin-top: 0;
 }
 
 .cc-beat .csign-deg {
-    font-size: 22px;
+    font-size: 26px;
 }
 
 .cc-beat .csign-sfx {
-    font-size: 16px;
+    font-size: 17.5px;
 }
 
 .cc-beat .csign-sup .csign-sfx {
-    font-size: 13.5px;
+    font-size: 14.5px;
 }
 
 .cc-beat .csign-sup .csign-num {
-    font-size: 17px;
+    font-size: 18.5px;
     font-weight: 700;
     color: var(--app-text);
 }
@@ -1197,23 +1200,23 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 }
 
 .cc-beat .csign-bass {
-    font-size: var(--app-fs-sm);
+    font-size: var(--app-fs-lg);
 }
 
 .cc-beat .csign-sm .csign-deg {
-    font-size: 15px;
+    font-size: 17px;
 }
 
 .cc-beat .csign-sm .csign-sfx {
-    font-size: 11.5px;
+    font-size: 12.5px;
 }
 
 .cc-beat .csign-sm.csign-sup .csign-sfx {
-    font-size: 9.5px;
+    font-size: 10.5px;
 }
 
 .cc-beat .csign-sm.csign-sup .csign-num {
-    font-size: 12.5px;
+    font-size: 13.5px;
 }
 
 .csign-sm.csign-sup .csign-num {
@@ -1224,7 +1227,7 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 .cc-lyrics-wrap {
     position: relative;
     display: block;
-    margin-top: 6px;
+    margin-top: 7px;
 }
 
 .cc-cell-lyrics {
@@ -1234,7 +1237,8 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
     border: none;
     border-bottom: 1px dashed transparent;
     color: var(--app-text-muted);
-    font-size: var(--app-fs-sm);
+    font-size: var(--app-fs-md);
+    font-weight: 500;
     line-height: 1.45;
     padding: 2px 6px;
     text-align: center;
@@ -1288,7 +1292,8 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
     pointer-events: none;
     padding: 2px 6px;
     text-align: center;
-    font-size: var(--app-fs-sm);
+    font-size: var(--app-fs-md);
+    font-weight: 500;
     line-height: 1.45;
     color: var(--app-text-muted);
     white-space: pre;
@@ -1302,14 +1307,15 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 }
 
 .cc-lyrics-static {
-    margin-top: 6px;
+    margin-top: 7px;
     padding: 0 8px;
-    font-size: var(--app-fs-sm);
+    font-size: var(--app-fs-md);
+    font-weight: 500;
     line-height: 1.45;
     color: var(--app-text-muted);
     text-align: center;
     word-break: break-word;
-    min-height: 18px;
+    min-height: 19px;
 }
 
 /* ============ Q 复制模式 ============ */

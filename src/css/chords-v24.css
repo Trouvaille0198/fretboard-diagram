@@ -65,7 +65,7 @@ html[data-theme="light"] .cc-page .cc-score.is-export {
 @media (max-width: 640px) {
     .cc-page {
         --cc-beat-gap: 3px;
-        --cc-fig-h: 64px;
+        --cc-fig-h: 78px;
     }
 
     .cc-toolbar {
@@ -128,6 +128,30 @@ html[data-theme="light"] .cc-page .cc-score.is-export {
         padding: 4px 4px;
     }
 
+    .cc-cell-slots {
+        min-height: 44px;
+    }
+
+    .cc-beat .csign-deg {
+        font-size: 21px;
+    }
+
+    .cc-beat .csign-sfx {
+        font-size: 14.5px;
+    }
+
+    .cc-beat .csign-sup .csign-num {
+        font-size: 15px;
+    }
+
+    .cc-beat .csign-sup .csign-sfx {
+        font-size: 12px;
+    }
+
+    .cc-beat .csign-bass {
+        font-size: var(--app-fs-sm);
+    }
+
     .cc-cell-figs {
         padding: 0 4px 6px;
     }
@@ -135,6 +159,6 @@ html[data-theme="light"] .cc-page .cc-score.is-export {
     .cc-cell-lyrics,
     .cc-lyrics-rich,
     .cc-lyrics-static {
-        font-size: var(--app-fs-2xs);
+        font-size: var(--app-fs-xs);
     }
 }

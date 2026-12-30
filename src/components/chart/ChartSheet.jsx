@@ -4,7 +4,7 @@ import { SECTION_TINTS } from "../../colorConfig";
 import { ChordSign } from "../ChordSign";
 import { FigView } from "../ChordFig.jsx";
 import { keySpellOf, keyLabelText, normalizeBoldRanges, toggleBoldRange } from "../../utils/chordChartModel";
-import { boardFigData } from "../../utils/chordFig";
+import { boardFigData, figGeometry } from "../../utils/chordFig";
 import {
 	figVisible,
 	effectiveKeyAt,
@@ -378,15 +378,16 @@ export function ChartSheet({
 								{sp.units.map(({ u, si, half }, i) => {
 									if (!figVisible(u)) return null;
 									const chord = figChordOf(u, mi, si, half);
-									// 横向小图给舒展的真指板品格纵横比（1.25:1，不拉成扁饼也不挤成窄竖块）；竖向维持自然比例
+									// 横向小图拉高弦距（boxH=116）并保持舒展品格比例，上下相邻弦音符间的连线清晰可见；竖向维持自然比例
 									let boxW, boxH;
 									if (figOpts.orientation === "h" && !sp.paired) {
 										const parsed = boardFigData(u.fig, chord, viewKey);
 										const nFrets = parsed?.window || 4;
-										boxH = 96;
-										const cellS = boxH / 6.5;
-										const cellF = cellS * (nFrets <= 5 ? 1.28 : 1.15);
-										boxW = Math.round((nFrets + 1.38) * cellF);
+										const nat = figGeometry(parsed, { ...figOpts, compact: false });
+										boxH = 116;
+										const cellS = boxH / nat.unitsY;
+										const cellF = cellS * (nFrets <= 5 ? 1.12 : 1.04);
+										boxW = Math.round(nat.unitsX * cellF);
 									}
 									return (
 										<FigView

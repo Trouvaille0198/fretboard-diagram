@@ -382,6 +382,15 @@
     --cc-text: #dfe7ee;
     --cc-accent: #f3ba62;
     --cc-accent-text: #ffe1ac;
+    --cc-fig-line: rgba(226, 236, 244, 0.58);
+    --cc-fig-fret: rgba(226, 236, 244, 0.30);
+    --cc-fig-dot: #edf2f7;
+    --cc-fig-ink: #0c131a;
+    --cc-fig-root: #f3ba62;
+    --cc-fig-root-ink: #0c131a;
+    --cc-fig-link: rgba(243, 186, 98, 0.92);
+    --cc-fig-bend: #f3ba62;
+    --cc-fig-fretnum: rgba(226, 236, 244, 0.78);
 }
 
 /* 亮色主题的通用 .button 覆写（白渐变）会把弹窗里的按钮变成白药丸，压回深色面板的样式 */
