@@ -27,8 +27,8 @@ export function KeyPicker({ letter, acc, minor, marked, onChange, onClear, disab
 				<b>{KEY_LETTERS[letter] ?? "C"}{accI > 0 ? "♯" : accI < 0 ? "♭" : ""}</b>
 				<i className="ui-select-arrow">▾</i>
 			</UiSelect>
-			<button type="button" className={`cc-key-mode${minor ? " minor" : ""}`} disabled={disabled}
-				title={ts.keyModeTip} onClick={() => onChange(letter, accI, !minor)}>
+				<button type="button" className={`cc-key-mode${minor ? " minor" : ""}`} disabled={disabled}
+					onClick={() => onChange(letter, accI, !minor)}>
 				{minor ? ts.keyMinor : ts.keyMajor}
 			</button>
 			<button type="button" disabled={disabled} title={accI <= -1 ? ts.accFlatDisabled : ts.accFlatTitle} onClick={() => setAcc(-1)}>♭</button>

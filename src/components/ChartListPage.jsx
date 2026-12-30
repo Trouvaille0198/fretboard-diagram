@@ -40,11 +40,18 @@ export function ChartListPage() {
 		refresh();
 		showToast(fmt(ts.trashRestored, { n: entry.name || "" }));
 	};
-	// 永久删除单条（已在回收站，无需再确认）
-	const purgeTrashItem = async (entry) => {
-		try { if (authUser()) await trashPurgeCloud(entry.tbl, entry.id); } catch (e) { /* 云端失败：仅清本地 */ }
-		trashRemove(entry.tbl, entry.id);
-		setTrashItems(trashList());
+	// 永久删除单条：不可撤销，先过确认弹窗
+	const purgeTrashItem = (entry) => {
+		setDialog({
+			type: "confirm",
+			title: ts.trashPurge,
+			text: fmt(ts.trashPurgeConfirm, { n: entry.name || entry.item?.name || ts.untitled }),
+			onOk: async () => {
+				try { if (authUser()) await trashPurgeCloud(entry.tbl, entry.id); } catch (e) { /* 云端失败：仅清本地 */ }
+				trashRemove(entry.tbl, entry.id);
+				setTrashItems(trashList());
+			}
+		});
 	};
 	// 清空（有确认弹窗，见 dialog confirm）
 	const clearTrash = async () => {

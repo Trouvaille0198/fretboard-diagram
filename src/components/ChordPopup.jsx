@@ -64,7 +64,7 @@ export function ChordPopup({ song, viewKey, unit, typedHint, canSplit, onPatchUn
 			<div className="cc-cp-menu">
 				{/* 当前拍和弦预览（✕ 左边）：谱面同款记号 + 音名，改没改一目了然 */}
 				{hasChord ? (
-					<span className="cc-cp-cur" title={ts.curChordTip}>
+					<span className="cc-cp-cur">
 						<ChordSign chord={chord} display="degree" viewKey={key} />
 						<small>{formatName(chord, key)}</small>
 					</span>
@@ -72,7 +72,6 @@ export function ChordPopup({ song, viewKey, unit, typedHint, canSplit, onPatchUn
 				<button className="danger" onClick={() => onSetKind("empty")} disabled={!unit || unit.kind === "empty"} title={ts.clearHint}><span>✕</span></button>
 				{onAttach ? (
 					<button className={`cc-cp-attach cc-cp-back ${hasAttach ? "has" : ""}`}
-						title={hasAttach ? ts.attachViewTip : ts.attachTip}
 						onClick={onAttach}>{ts.attachTab}{hasAttach ? " ✓" : ""}</button>
 				) : null}
 				{keyHere ? (
@@ -127,9 +126,7 @@ export function ChordPopup({ song, viewKey, unit, typedHint, canSplit, onPatchUn
 									onClick={() => setChord({ acc: v })}>{label}</button>
 							))}
 							<span className="cc-cp-hint">
-								{typedHint ? <span className="cc-cp-typing">{typedHint}_</span>
-									: !hasChord ? ts.emptySlot
-									: null}
+								{typedHint ? <span className="cc-cp-typing">{typedHint}_</span> : null}
 							</span>
 						</div>
 					{/* 变化音按音级分行：跨行叠加（九音 ♭9 + 十三音 ♭13 = 7♭9♭13）；点数字格换级数会重置 */}
@@ -138,7 +135,6 @@ export function ChordPopup({ song, viewKey, unit, typedHint, canSplit, onPatchUn
 							<span className="cc-cp-qlabel">{ts[row.key] ?? row.key}</span>
 							{row.toks.map(({ tok, label }) => (
 								<button key={tok} className={`cc-cp-q ${hasChord && (chord.alt || []).includes(tok) ? "on" : ""}`} disabled={!hasChord}
-									title={ts.altTip}
 									onClick={() => {
 										const cur = chord.alt || [];
 										const next = cur.includes(tok) ? cur.filter(x => x !== tok) : [...cur, tok];
@@ -178,7 +174,7 @@ export function ChordPopup({ song, viewKey, unit, typedHint, canSplit, onPatchUn
 			{/* 底部页签：和弦(C) / 低音(B) / 节奏型(R) —— 8pu 同款（指法图入口在顶部动作条"收起"旁） */}
 			<div className="cc-cp-tabs">
 				<button className={tab === "chord" ? "on" : ""} onClick={() => setTab("chord")}>{ts.tabChord} <kbd>C</kbd></button>
-				<button className={tab === "bass" ? "on" : ""} title={ts.bassTip} onClick={() => setTab("bass")}>{ts.bassLabel} <kbd>B</kbd></button>
+				<button className={tab === "bass" ? "on" : ""} onClick={() => setTab("bass")}>{ts.bassLabel} <kbd>B</kbd></button>
 				<button className={tab === "rhythm" ? "on" : ""} onClick={() => setTab("rhythm")}>{ts.rhythmLabel} <kbd>R</kbd></button>
 			</div>
 		</div>

@@ -25,12 +25,6 @@
     color: var(--app-text);
 }
 
-.tools-hint {
-    margin: 0 0 14px;
-    font-size: var(--app-fs-sm);
-    color: var(--app-text-soft);
-}
-
 .tools-readout {
     display: flex;
     flex-wrap: wrap;

@@ -267,7 +267,11 @@ export function ChordChartView({ songId, sharedSong }) {
 		};
 		place();
 		const id = requestAnimationFrame(place);
-		return () => cancelAnimationFrame(id);
+		// 弹层高度会变（切页签 / 改和弦 / 字体落位）：高度一变就重新定位，
+		// 否则用旧高度算出的 top 会把底部页签顶出视口（实测 899px 视口下被裁）
+		const ro = typeof ResizeObserver !== "undefined" && popupRef.current ? new ResizeObserver(() => place()) : null;
+		if (ro) ro.observe(popupRef.current);
+		return () => { cancelAnimationFrame(id); if (ro) ro.disconnect(); };
 	}, [popupOpen, cursor]);
 
 	useEffect(() => {

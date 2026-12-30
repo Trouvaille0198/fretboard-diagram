@@ -96,15 +96,14 @@ export function ChartToolbar({
 						>
 							{ts.compactLabel}
 						</button>
-						<button
-							className={`cc-compact-btn${lyricsOn ? " on" : ""}`}
-							title={ts.lyricsToggleTip}
-							onClick={() => setLyricsOn((v) => !v)}
+							<button
+								className={`cc-compact-btn${lyricsOn ? " on" : ""}`}
+								onClick={() => setLyricsOn((v) => !v)}
 						>
 							{ts.lyricsToggle}
 						</button>
 						{editing ? (
-							<button className="cc-compact-btn" title={ts.addRowTip} onClick={onAddRow}>
+							<button className="cc-compact-btn" onClick={onAddRow}>
 								＋ {ts.addRow}
 							</button>
 						) : null}
@@ -220,14 +219,12 @@ export function ChartToolbar({
 										<span className="cc-settings-seg">
 											<button
 												className={figOpts.mode === "inline" ? "on" : ""}
-												title={ts.inlineTip}
 												onClick={() => setFigOpts((o) => ({ ...o, mode: "inline" }))}
 											>
 												{ts.modeInline}
 											</button>
 											<button
 												className={figOpts.mode === "hover" ? "on" : ""}
-												title={ts.hoverTip}
 												onClick={() => setFigOpts((o) => ({ ...o, mode: "hover" }))}
 											>
 												{ts.modeHover}
@@ -320,7 +317,7 @@ export function ChartToolbar({
 
 			{!editing ? (
 				<div className="cc-preview-bar">
-					<nav className="cc-preview-tabs" title={ts.displayFormTip}>
+					<nav className="cc-preview-tabs">
 						<button className={previewDisplay === "number" ? "on" : ""} onClick={() => setPreviewDisplay("number")}>
 							{ts.dispNumberShort}
 						</button>
@@ -334,19 +331,18 @@ export function ChartToolbar({
 					{previewDisplay === "name" ? (
 						<button
 							className={`cc-compact-btn${enharmVal === 0 ? " on" : ""}`}
-							title={ts.enharmTip}
 							onClick={onToggleEnharmonic}
 						>
 							{enharmVal === 1 ? ts.enharmFlat : ts.enharmSharp}
 						</button>
 					) : null}
 					<span className="cc-flex" />
-					<button className="button sm" onClick={onShareLink} title={ts.shareLinkTip}><IconLink /> {ts.shareLinkBtn}</button>
-					<button className="button sm" onClick={onShareChart} title={ts.shareCodeTip}>
+					<button className="button sm" onClick={onShareLink}><IconLink /> {ts.shareLinkBtn}</button>
+					<button className="button sm" onClick={onShareChart}>
 						{ts.shareBtn}
 					</button>
 					<span className="cc-more-wrap">
-						<button className="button sm accent cc-export-btn" onClick={() => setPreviewExportOpen((v) => !v)} title={ts.exportPackTip}><IconDownload /> {ts.exportBtn} <IconCaret /></button>
+						<button className="button sm accent cc-export-btn" onClick={() => setPreviewExportOpen((v) => !v)}><IconDownload /> {ts.exportBtn} <IconCaret /></button>
 						{previewExportOpen ? (
 							<div className="cc-menu" onClick={() => setPreviewExportOpen(false)}>
 								<button className="cc-menu-item" onClick={onExportChart}><span className="cc-menu-lead"><IconDownload /> {ts.exportPack}</span><small>.fbchart</small></button>

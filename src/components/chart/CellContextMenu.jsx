@@ -68,7 +68,6 @@ export function CellContextMenu({
 					<button
 						key={b.v}
 						className={measure.endBar === b.v ? "on" : ""}
-						title={ts.barNames[b.v]}
 						onClick={() => onPatchMeasure(mi, (x) => ({ ...x, endBar: b.v }))}
 					>
 						{ts.barNames[b.v] ?? b.v}
@@ -78,14 +77,12 @@ export function CellContextMenu({
 			<div className="cc-mmenu-row">
 				<button
 					className={measure.repeatStart ? "on" : ""}
-					title={ts.repeatStart}
 					onClick={() => onPatchMeasure(mi, (x) => ({ ...x, repeatStart: !x.repeatStart }))}
 				>
 					‖: {ts.repeatStart}
 				</button>
 				<button
 					className={measure.endBar === "repeatEnd" ? "on" : ""}
-					title={ts.repeatEnd}
 					onClick={() =>
 						onPatchMeasure(mi, (x) => ({
 							...x,

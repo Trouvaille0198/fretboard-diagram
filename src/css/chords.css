@@ -1411,6 +1411,9 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
     display: flex;
     flex-direction: column;
     gap: 8px;
+    /* 兜底：定位算错也绝不让底部页签掉出视口 */
+    max-height: calc(100vh - 76px);
+    overflow-y: auto;
     box-sizing: border-box;
 }
 

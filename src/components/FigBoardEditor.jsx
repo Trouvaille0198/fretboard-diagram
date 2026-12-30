@@ -501,8 +501,7 @@ export function FigBoardEditor({ initialData, chord, viewKey, onAutoSave, onClos
         <button className="button sm" onClick={openSave}>{tf.saveShape}</button>
         {positions ? <button className="button sm" onClick={cyclePos}
           title={fmt(tf.shiftPosTip, { f: lastCand.rootFret })}>{tf.shiftPos}</button> : null}
-        {!sameAsOriginal(data, originalRef.current) ? <button className="button sm" onClick={restoreOriginal}
-          title={tf.restoreTip}>{tf.restore}</button> : null}
+        {!sameAsOriginal(data, originalRef.current) ? <button className="button sm" onClick={restoreOriginal}>{tf.restore}</button> : null}
         <button className="button sm danger" onClick={() => { dataRef.current = null; onAutoSave && onAutoSave(null); onClose(); }}>{tf.delete}</button>
         <button className="button sm accent" onClick={onClose}>{tf.done}</button>
       </div>

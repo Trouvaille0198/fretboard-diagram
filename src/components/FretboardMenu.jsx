@@ -239,7 +239,7 @@ export function FretboardMenu({
                 <span>{tm.showNotes}</span>
               </label>
               {stitchUnifyVisible && (
-                <label className="menu-checkbox" title={tm.stitchUnifyHint}>
+                <label className="menu-checkbox">
                   <input
                     type="checkbox"
                     checked={!!stitchUnify}

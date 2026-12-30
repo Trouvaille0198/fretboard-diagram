@@ -49,11 +49,10 @@ export function ChartListPanel({ charts, currentId, onOpen, onNew, onDuplicate, 
 						<button className="button sm accent" onClick={onNew}><IconPlus /> {ts.newSong}</button>
 						<button className="button sm" onClick={onImport}><IconUpload /> {ts.importBtn}</button>
 						<button className="button sm" onClick={onImportCode}>{ts.importCode}</button>
-						{onTrash ? <button className="button sm" onClick={onTrash} title={ts.trashTip}><IconTrash /> {ts.trashBtn}</button> : null}
+						{onTrash ? <button className="button sm" onClick={onTrash}><IconTrash /> {ts.trashBtn}</button> : null}
 						{/* 勾选框不常驻：点「批量管理」进入勾选模式，行首才出现勾选框（退出即收） */}
 						{page && onToggleSel ? (
-							<button className={`button sm${selMode ? " accent" : ""}`} onClick={onToggleSelMode}
-								title={ts.batchModeTip}>
+							<button className={`button sm${selMode ? " accent" : ""}`} onClick={onToggleSelMode}>
 								{selMode ? ts.exitBatch : ts.batchMode}
 							</button>
 						) : null}

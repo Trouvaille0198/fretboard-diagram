@@ -48,7 +48,6 @@ export function ToolsPage() {
 		<div className="tools-page">
 			<section className="tools-card">
 				<h1 className="tools-title">{tt.piano}</h1>
-				<p className="tools-hint">{tt.pianoHint}</p>
 
 				<div className="tools-readout">
 					<span className="tools-readout-item"><em>{tt.noteLabel}</em>{last || '—'}</span>
