@@ -23,11 +23,11 @@
     transform: translateX(-50%);
     display: none;
     z-index: var(--z-panel-float);
-    background: var(--cc-panel, #10161c);
-    border: 1px solid rgba(230, 237, 242, 0.22);
+    background: var(--app-panel-strong);
+    border: 1px solid var(--app-border-strong);
     border-radius: var(--app-radius-sm);
     padding: 6px;
-    box-shadow: 0 10px 30px color-mix(in srgb, #000 40%, transparent);
+    box-shadow: var(--app-shadow-md);
     white-space: nowrap;
 }
 

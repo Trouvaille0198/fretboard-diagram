@@ -1,68 +1,69 @@
-/* chords.css —— 自 fretboard.css 3576-6436 行拆出（v227 P6）；@import 顺序 = 原级联顺序，不可调换 */
-/* ============ 和弦谱（8pu 式格子功能谱） ============ */
+/* chords.css —— 和弦谱页与统一谱面排版样式（编辑 / 预览 / 导出共享） */
 
+/* ============ 页面容器与基础变量 ============ */
 .cc-page {
+    --cc-radius: 6px;
+    --cc-radius-sm: 4px;
+    --cc-ctl-h: 30px;
+    --cc-fig-h: 96px;
+    --cc-beat-gap: 4px;
     flex: 1;
     align-self: stretch;
     min-width: 0;
     min-height: calc(100vh - 46px);
     display: flex;
     flex-direction: column;
-    /* 透明：面板内不再露出更深一层的底（.cc-body 内边距区看着像阴影带）；外壳色已与谱纸对齐 */
     background: transparent;
     color: var(--app-text);
-    font-size: var(--app-fs-lg);
+    font-size: var(--app-fs-md);
+    padding-bottom: 24px;
 }
 
-/* 工具栏（8pu 式两行）：上行 = 工具页签 + 播放/生成动图/更多；下行 = 页签对应的工具组 */
+.cc-flex {
+    flex: 1 0 auto;
+    min-width: 8px;
+}
+
+/* ============ 顶部工具栏（粘性吸顶） ============ */
 .cc-toolbar {
     display: flex;
     flex-direction: column;
-    /* tab+设置行钉顶：下滚时 TopNav 自然滚走，本行贴住视口顶（TopNav 不挡：它自身不 sticky） */
     position: sticky;
     top: 0;
     z-index: var(--z-toolbar-sticky);
     background: var(--app-panel);
     border-bottom: 1px solid var(--app-border);
-    padding: 0 14px;
+    padding: 0 18px;
 }
 
 .cc-tabs-row {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 7px 0 0;
-}
-
-.cc-tools-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-    min-height: 54px;
-}
-
-.cc-tools-row::-webkit-scrollbar {
-    display: none;
+    padding: 6px 0;
+    max-width: 1360px;
+    width: 100%;
+    margin: 0 auto;
+    box-sizing: border-box;
 }
 
 .cc-tooltabs {
     display: flex;
-    gap: 4px;
+    align-items: center;
+    gap: 2px;
 }
 
 .cc-tooltabs button {
     background: transparent;
     border: none;
-    border-radius: 8px 8px 0 0;
+    border-bottom: 2px solid transparent;
     color: var(--app-text-muted);
     cursor: pointer;
-    font-size: 13.5px;
-    padding: 7px 16px 6px;
-    border-bottom: 2px solid transparent;
+    font-size: var(--app-fs-md);
+    font-weight: 500;
+    padding: 6px 12px 5px;
     white-space: nowrap;
+    transition: color 0.14s, border-color 0.14s;
 }
 
 .cc-tooltabs button:hover {
@@ -70,50 +71,180 @@
 }
 
 .cc-tooltabs button.on {
-    color: var(--app-accent-text);
+    color: var(--cc-accent-text);
     font-weight: 600;
-    border-bottom-color: var(--app-accent);
+    border-bottom-color: var(--cc-accent);
 }
 
-.cc-tools-label {
-    color: var(--app-accent-text);
-    font-size: var(--app-fs-sm);
-    font-weight: 600;
-    flex: none;
+.cc-tooltabs .cc-songs-icon {
+    border-bottom: none;
+    padding: 0 9px;
+    margin-right: 4px;
+    border-radius: var(--cc-radius);
 }
 
-.cc-toolbar .button,
-.cc-toolbar select,
-.cc-toolbar .cc-field {
-    flex: none;
-}
-
-.cc-toolbar .cc-flex {
-    flex: 1 0 auto;
-    min-width: 10px;
-}
-
-.cc-measuretools {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-}
-
-.cc-iconbtn {
+.cc-share-banner {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    cursor: pointer;
+    gap: 6px;
+    font-size: var(--app-fs-sm);
+    font-weight: 600;
+    color: var(--cc-accent-text);
+    background: var(--cc-accent-weak);
+    border: 1px solid var(--cc-rehearsal-border);
+    border-radius: var(--cc-radius);
+    padding: 4px 10px;
+}
+
+.cc-score-meta {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+}
+
+.cc-settings-btn,
+.cc-compact-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: var(--cc-ctl-h);
+    padding: 0 10px;
+    border: 1px solid var(--app-border);
+    background: var(--app-panel-soft);
     color: var(--app-text-muted);
-    font-size: var(--app-fs-md);
+    border-radius: var(--cc-radius);
+    font-size: var(--app-fs-sm);
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.14s, color 0.14s, background 0.14s;
+}
+
+.cc-settings-btn {
+    color: var(--app-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.cc-settings-btn:hover,
+.cc-compact-btn:hover {
+    border-color: var(--app-border-strong);
+    color: var(--app-text);
+}
+
+.cc-settings-btn.on,
+.cc-compact-btn.on {
+    border-color: var(--cc-accent);
+    color: var(--cc-accent-text);
+    background: var(--cc-accent-weak);
+    font-weight: 600;
+}
+
+.cc-effective {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    font-size: var(--app-fs-xs);
+    font-weight: 600;
+    color: var(--cc-key-ink);
+    background: var(--cc-key-bg);
+    border: 1px solid color-mix(in srgb, var(--cc-key-ink) 40%, transparent);
+    border-radius: var(--cc-radius-sm);
+    padding: 0 8px;
     white-space: nowrap;
 }
 
-.cc-iconbtn input {
-    accent-color: var(--app-accent);
+/* ============ 设置下拉面板 ============ */
+.cc-settings {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: var(--z-panel-settings);
+    background: var(--app-panel-strong);
+    border: 1px solid var(--app-border-strong);
+    border-radius: var(--app-radius-sm);
+    padding: 12px 14px;
+    min-width: 312px;
+    max-width: min(420px, 92vw);
+    box-shadow: var(--app-shadow-md);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
-/* 「更多」下拉菜单 */
+.cc-settings-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cc-settings-group + .cc-settings-group {
+    border-top: 1px solid var(--app-border);
+    padding-top: 12px;
+}
+
+.cc-settings-label {
+    font-size: var(--app-fs-xs);
+    font-weight: 600;
+    color: var(--app-text-soft);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.cc-settings-row {
+    display: grid;
+    grid-template-columns: 76px 1fr;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--app-fs-md);
+    color: var(--app-text);
+}
+
+.cc-settings-k {
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-sm);
+}
+
+.cc-settings-v {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.cc-settings-seg {
+    display: inline-flex;
+    border: 1px solid var(--app-border);
+    border-radius: var(--cc-radius);
+    overflow: hidden;
+    background: var(--app-panel-soft);
+}
+
+.cc-settings-seg button {
+    border: none;
+    background: transparent;
+    color: var(--app-text-muted);
+    padding: 4px 10px;
+    font-size: var(--app-fs-sm);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.cc-settings-seg button + button {
+    border-left: 1px solid var(--app-border);
+}
+
+.cc-settings-seg button:hover {
+    color: var(--app-text);
+}
+
+.cc-settings-seg button.on {
+    background: var(--cc-accent-weak);
+    color: var(--cc-accent-text);
+    font-weight: 600;
+}
+
+/* ============ 更多菜单 / 导出下拉 ============ */
 .cc-more-wrap {
     position: relative;
     flex: none;
@@ -123,15 +254,16 @@
     position: absolute;
     top: calc(100% + 6px);
     right: 0;
-    min-width: 190px;
+    min-width: 204px;
     background: var(--app-panel-strong);
     border: 1px solid var(--app-border-strong);
     border-radius: var(--app-radius-sm);
     padding: 5px;
     z-index: var(--z-menu);
-    box-shadow: 0 12px 34px color-mix(in srgb, #000 30%, transparent);
+    box-shadow: var(--app-shadow-md);
     display: flex;
     flex-direction: column;
+    gap: 1px;
 }
 
 .cc-menu-item {
@@ -141,30 +273,36 @@
     gap: 10px;
     background: transparent;
     border: none;
-    border-radius: var(--cc-ctl-radius);
-    font-size: var(--cc-ctl-fs, 12.5px);
+    border-radius: var(--cc-radius-sm);
     color: var(--app-text);
     font-size: var(--app-fs-md);
-    padding: 7px 10px;
+    padding: 6px 10px;
     cursor: pointer;
     text-align: left;
     white-space: nowrap;
 }
 
-.cc-menu-item:hover {
+.cc-menu-item:hover:not(:disabled) {
     background: var(--app-panel-soft);
+}
+
+.cc-menu-item:disabled {
+    opacity: 0.45;
+    cursor: default;
 }
 
 .cc-menu-item.danger {
     color: var(--app-danger);
 }
 
-.cc-menu-item select {
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: 6px;
-    color: var(--app-text);
-    padding: 2px 5px;
+.cc-menu-item small {
+    margin-left: 8px;
+    color: var(--app-text-soft);
+    font-size: var(--app-fs-xs);
+}
+
+.cc-menu-item small.cc-menu-warn {
+    color: var(--app-warning);
 }
 
 .cc-menu-sep {
@@ -173,940 +311,322 @@
     margin: 4px 6px;
 }
 
-/* 就地和弦面板（8pu 式紧凑三行） */
-.cc-cp-wrap {
-    position: absolute;
-    z-index: var(--z-popover-lg);
-}
-
-.cc-cp {
-    position: relative;
-    width: 328px;
-    background: var(--app-panel-strong);
-    border: 1px solid var(--app-border-strong);
-    border-radius: 12px;
-    padding: 10px 10px 8px;
-    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.24);
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-}
-
-.cc-cp-menu {
+/* ============ 预览内容区工具条 ============ */
+.cc-preview-bar {
+    max-width: 1360px;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 auto;
+    padding: 14px 20px 0;
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--app-border);
-    margin-bottom: 8px;
-}
-/* 当前拍和弦预览（✕ 左侧）：谱面同款记号 + 音名小字 */
-.cc-cp-cur {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    padding: 2px 9px;
-    border: 1px solid var(--app-border);
-    border-radius: 8px;
-    background: rgba(120, 160, 200, 0.08);
-    font-weight: 600;
-    min-height: 24px;
-    align-items: center;
-}
-.cc-cp-cur .csign { font-size: 15px; }
-.cc-cp-cur small { font-size: 11px; color: var(--app-text-soft); font-weight: 400; }
-
-.cc-cp-menu button {
-    background: var(--cc-ctl-bg, var(--app-bg-secondary));
-    border: var(--cc-ctl-border, 1px solid var(--app-border));
-    border-radius: var(--cc-ctl-radius);
-    color: var(--app-text-muted);
-    cursor: pointer;
-    font-size: 13.5px;
-    padding: 4px 9px;
+    gap: 8px;
 }
 
-.cc-cp-menu button small {
-    font-size: var(--app-fs-xs);
+.cc-preview-bar .button {
+    white-space: nowrap;
 }
 
-.cc-cp-menu button:hover:not(:disabled) {
-    border-color: var(--app-accent);
-    color: var(--app-accent-text);
-}
-
-.cc-cp-menu button:disabled {
-    opacity: 0.35;
-    cursor: default;
-}
-
-.cc-cp-menu button.danger:hover:not(:disabled) {
-    border-color: var(--app-danger);
-    color: var(--app-danger);
-}
-
-.cc-cp-menu .cc-cp-back {
-    margin-left: auto;
-}
-
-.cc-cp-accrow {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.cc-cp-accrow button {
-    min-width: 34px;
-    height: 26px;
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: 7px;
-    color: var(--app-text);
-    font-size: var(--app-fs-lg);
-    cursor: pointer;
-}
-
-.cc-cp-accrow button.on {
-    border-color: var(--app-accent);
-    color: var(--app-accent-text);
-    background: color-mix(in srgb, var(--app-accent) 9%, transparent);
-}
-
-.cc-cp-accrow button:disabled {
-    opacity: 0.35;
-    cursor: default;
-}
-
-.cc-cp-rhythms {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-}
-
-.cc-cp-rhythms button {
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: 7px;
-    color: var(--app-text);
-    font-size: var(--app-fs-md);
-    padding: 6px 12px;
-    cursor: pointer;
-}
-
-.cc-cp-rhythms button.on {
-    border-color: var(--app-accent);
-    color: var(--app-accent-text);
-    background: color-mix(in srgb, var(--app-accent) 9%, transparent);
-}
-
-.cc-cp-tabs {
-    display: flex;
-    gap: 0;
-    margin-top: 9px;
-    border-top: 1px solid var(--app-border);
-    padding-top: 7px;
-}
-
-.cc-cp-tabs button {
-    flex: 1;
+.cc-preview-tabs {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 5px;
+    background: var(--app-panel-soft);
+    border: 1px solid var(--app-border);
+    border-radius: var(--cc-radius);
+    padding: 2px;
+    gap: 2px;
+}
+
+.cc-preview-tabs button {
     background: transparent;
     border: none;
-    border-radius: 7px;
-    color: var(--app-text-muted);
-    font-size: var(--app-fs-md);
-    padding: 5px 4px;
-    cursor: pointer;
-}
-
-.cc-cp-tabs button.on {
-    color: var(--app-accent-text);
-    background: color-mix(in srgb, var(--app-accent) 10%, transparent);
-    font-weight: 600;
-}
-
-.cc-cp-tabs kbd {
-    font-size: 9.5px;
-    border: 1px solid var(--app-border);
-    border-radius: 4px;
-    padding: 0 3px;
-    color: var(--app-text-soft);
-}
-
-.cc-cp-morebtn.on {
-    border-color: var(--app-accent);
-    color: var(--app-accent-text);
-}
-
-.cc-cp-degrees {
-    display: flex;
-    align-items: stretch;
-    gap: 4px;
-}
-
-.cc-cp-deg {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 1px;
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: var(--app-radius-xs);
-    color: var(--app-text);
-    cursor: pointer;
-    padding: 6px 0 4px;
-    font-size: 17px;
-    line-height: 1;
-}
-
-.cc-cp-deg small {
-    font-size: 9px;
-    color: var(--app-text-soft);
-}
-
-.cc-cp-deg:hover {
-    border-color: var(--app-border-strong);
-}
-
-.cc-cp-deg.on {
-    border-color: var(--app-accent);
-    color: var(--app-accent-text);
-    background: color-mix(in srgb, var(--app-accent) 9%, transparent);
-}
-
-.cc-cp-accs {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    justify-content: center;
-}
-
-.cc-cp-accs button {
-    width: 22px;
-    height: 20px;
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: 5px;
-    color: var(--app-text-muted);
-    font-size: var(--app-fs-xs);
-    cursor: pointer;
-}
-
-.cc-cp-accs button.on {
-    border-color: var(--app-accent);
-    color: var(--app-accent-text);
-}
-
-.cc-cp-accs button:disabled {
-    opacity: 0.35;
-    cursor: default;
-}
-
-.cc-cp-quals {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-}
-
-.cc-cp-quals button {
-    flex: 1 0 auto;
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: 7px;
-    color: var(--app-text);
-    font-size: var(--app-fs-sm);
-    padding: 5px 0;
-    cursor: pointer;
-    min-width: 34px;
-}
-
-.cc-cp-quals button.on {
-    border-color: var(--app-accent);
-    color: var(--app-accent-text);
-    background: color-mix(in srgb, var(--app-accent) 9%, transparent);
-}
-
-.cc-cp-quals button:disabled {
-    opacity: 0.35;
-    cursor: default;
-}
-
-.cc-cp-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    flex-wrap: wrap;
-}
-
-.cc-cp-bass {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-}
-
-.cc-cp-bass small {
-    color: var(--app-text-soft);
-    font-size: var(--app-fs-2xs);
-    margin-right: 2px;
-}
-
-.cc-cp-bass button {
-    min-width: 24px;
-    height: 21px;
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: 5px;
-    color: var(--app-text-muted);
-    font-size: var(--app-fs-xs);
-    cursor: pointer;
-    padding: 0 3px;
-}
-
-.cc-cp-bass button.on {
-    border-color: var(--app-accent);
-    color: var(--app-accent-text);
-}
-
-.cc-cp-bass button:disabled {
-    opacity: 0.35;
-    cursor: default;
-}
-
-.cc-cp-actions {
-    display: inline-flex;
-    gap: 3px;
-}
-
-.cc-cp-actions button {
-    min-width: 27px;
-    height: 23px;
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: 6px;
+    border-radius: var(--cc-radius-sm);
     color: var(--app-text-muted);
     font-size: var(--app-fs-sm);
+    font-weight: 500;
+    padding: 4px 12px;
+    height: 24px;
     cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.14s, color 0.14s;
 }
 
-.cc-cp-actions button:hover:not(:disabled) {
-    color: var(--app-accent-text);
-    border-color: var(--app-accent);
-}
-
-.cc-cp-actions button:disabled {
-    opacity: 0.35;
-    cursor: default;
-}
-
-.cc-cp-actions button.danger:hover:not(:disabled) {
-    color: var(--app-danger);
-    border-color: var(--app-danger);
-}
-
-.cc-cp-typing {
-    color: var(--app-accent-text);
-    font-size: var(--app-fs-sm);
-    font-weight: 600;
-}
-
-.cc-cp-hint {
-    color: var(--app-text-soft);
-    font-size: var(--app-fs-xs);
-}
-
-/* 页面给钢琴条让位 */
-.cc-page {
-    padding-bottom: 16px;
-}
-
-/* 钢琴条已删，仅留呼吸空间 */
-
-/* Q 复制模式：模式条 + 选区段高亮（整段一个框）+ 非选区淡出 */
-.cc-copybar {
-    /* 复制模式操作条：与钉顶工具行一起常驻（top = 工具行实测高度，JS 写入 --cc-toolbar-h） */
-    position: sticky;
-    top: var(--cc-toolbar-h, 90px);
-    z-index: var(--z-copybar);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: linear-gradient(rgba(61, 139, 255, 0.16), rgba(61, 139, 255, 0.16)), var(--app-panel, #10161c);
-    border: 1px solid var(--cc-accent);
-    border-radius: var(--app-radius-sm);
-    padding: 7px 12px;
-    margin-bottom: 12px;
-    font-size: var(--app-fs-md);
+.cc-preview-tabs button:hover {
     color: var(--app-text);
-    animation: ccModalIn 0.14s ease-out;
 }
 
-.cc-copybar b {
+.cc-preview-tabs button.on {
+    background: var(--app-panel-strong);
     color: var(--cc-accent-text);
-    white-space: nowrap;
+    font-weight: 600;
+    box-shadow: 0 1px 2px color-mix(in srgb, #000 14%, transparent);
 }
 
-.cc-copybar-state {
-    color: var(--app-text-muted);
-}
-
-.cc-copybar kbd {
-    background: var(--app-panel-soft);
-    border: 1px solid var(--app-border);
-    border-radius: 4px;
-    padding: 0 4px;
-    font-size: var(--app-fs-2xs);
-    color: var(--app-text-soft);
-}
-
-.cc-page.cc-copying .cc-line-cells {
-    cursor: pointer;
-}
-
-.cc-page.cc-copying {
-    user-select: none;
-    -webkit-user-select: none;
-}
-
-/* 拖选不触发文本选中 */
-.cc-page.cc-copying .cc-cell>* {
-    pointer-events: none;
-}
-
-/* 拖选以小节格为原子目标 */
-.cc-page.cc-copying .cc-cell {
-    opacity: 0.42;
-    transition: opacity 0.15s;
-}
-
-.cc-page.cc-copying .cc-cell.sel {
-    opacity: 1;
-    background: var(--cc-accent-weak);
-    border-top: 2px solid var(--cc-accent);
-    border-bottom: 2px solid var(--cc-accent);
-}
-
-.cc-page.cc-copying .cc-cell.sel-first {
-    border-left: 2px solid var(--cc-accent);
-    border-radius: 9px 0 0 9px;
-}
-
-.cc-page.cc-copying .cc-cell.sel-last {
-    border-right: 2px solid var(--cc-accent);
-    border-radius: 0 9px 9px 0;
-}
-
-.cc-page.cc-copying .cc-cell.sel-first.sel-last {
-    border-radius: 9px;
-}
-
-/* 空歌引导条 */
-.cc-guide {
-    background: var(--app-panel-soft);
-    border: 1px dashed var(--app-border-strong);
-    border-radius: var(--app-radius-sm);
-    color: var(--app-text-muted);
-    font-size: var(--app-fs-md);
-    line-height: 1.7;
-    padding: 10px 14px;
-    margin-bottom: 14px;
-}
-
-.cc-songsel {
-    max-width: 150px;
-}
-
-/* 常用和弦快捷栏（8pu 式：按本谱频率自动排） */
-
-.cc-sep {
-    width: 1px;
-    height: 20px;
-    background: var(--app-border-strong);
-    margin: 0 4px;
-}
-
-.cc-flex {
-    flex: 1;
-}
-
-.cc-field {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--app-text-muted);
-    white-space: nowrap;
-    font-size: var(--app-fs-md);
-}
-
-.cc-field select,
-.cc-toolbar select,
-.cc-toolbar input[type="number"] {
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: 6px;
-    color: var(--app-text);
-    padding: 3px 6px;
-    font-size: var(--app-fs-md);
-}
-
-.cc-field input[type="number"] {
-    width: 56px;
-}
-
-/* 主体：谱面 + 侧栏 */
+/* ============ 谱面主体卡片（页面与导出 100% 同源） ============ */
 .cc-body {
     flex: 1;
     display: flex;
     flex-direction: column;
-    /* 左右不留内边距：谱卡直接铺到面板边缘（外壳 20px 条与谱纸同色），横向宽度不白扔 */
-    padding: 12px 0;
-    max-width: 2200px;
+    padding: 16px 20px 28px;
+    max-width: 1360px;
     width: 100%;
     margin: 0 auto;
+    box-sizing: border-box;
 }
 
-/* 谱面卡片（8pu 白卡）：撑满可视高度，像一页纸，而不是在空荡页面上飘一张小卡 */
 .cc-score {
     position: relative;
-    /* 高度跟内容走（不再 flex 撑满视口）：隐藏歌词行后谱面会真的变矮，而不是留一块空白 */
     flex: 0 0 auto;
-    background: var(--app-panel);
+    background: var(--cc-sheet-bg);
     border: 1px solid var(--app-border);
     border-radius: var(--app-radius-md);
-    padding: 14px 10px 12px;
+    padding: 28px 34px 30px 44px;
     min-width: 0;
+    box-sizing: border-box;
+    box-shadow: 0 2px 12px color-mix(in srgb, #000 10%, transparent);
 }
 
-/* ⚙ 设置面板：谱头摘要按钮 + 下拉面板（曲谱/和弦图两组，行式控件） */
-.cc-settings-btn { border: 1px solid var(--cc-line, rgba(230,237,242,0.18)); background: var(--cc-panel-soft, rgba(230,237,242,0.05)); color: var(--cc-text); border-radius: var(--cc-radius, 8px); padding: 3px 10px; font-size: var(--app-fs-md); cursor: pointer; white-space: nowrap; }
-.cc-settings-btn:hover, .cc-settings-btn.on { border-color: var(--cc-accent); color: var(--cc-accent-text); }
-/* 简略模式开关（谱头，⚙ 右侧）：开启后谱面变紧凑 */
-.cc-compact-btn { border: 1px solid var(--cc-line, rgba(230,237,242,0.18)); background: var(--cc-panel-soft, rgba(230,237,242,0.05)); color: var(--cc-muted, #9fb2c0); border-radius: var(--cc-radius, 8px); padding: 3px 10px; font-size: var(--app-fs-sm); cursor: pointer; white-space: nowrap; margin-left: 6px; }
-.cc-compact-btn:hover { border-color: var(--cc-accent); }
-.cc-compact-btn.on { border-color: var(--cc-accent); color: var(--cc-accent-text); background: rgba(61, 139, 255, 0.12); }
-/* 简略模式的合并格：两单元并排的间距与反拍拆分保持一致 */
-.cc-beat.cc-beat-pair .cc-beat-units.halved { gap: 2px; }
-.cc-settings { position: absolute; top: calc(100% + 6px); left: 0; z-index: var(--z-panel-settings); background: var(--cc-panel, #10161c); border: 1px solid var(--cc-line, rgba(230,237,242,0.16)); border-radius: 12px; padding: 10px 12px; min-width: 300px; max-width: min(420px, 92vw); box-shadow: 0 14px 40px color-mix(in srgb, #000 40%, transparent); display: flex; flex-direction: column; gap: 10px; }
-.cc-settings-group { display: flex; flex-direction: column; gap: 6px; }
-.cc-settings-group + .cc-settings-group { border-top: 1px solid var(--cc-line, rgba(230,237,242,0.12)); padding-top: 10px; }
-.cc-settings-label { font-size: var(--app-fs-xs); color: var(--cc-muted, #9fb2c0); letter-spacing: 0.5px; }
-/* 两列网格：标签列固定宽，所有行控件起点同一条线 */
-.cc-settings-row { display: grid; grid-template-columns: 78px 1fr; align-items: center; gap: 8px; font-size: var(--app-fs-md); color: var(--cc-text); }
-.cc-settings-k { color: var(--cc-muted, #9fb2c0); }
-.cc-settings-v { display: inline-flex; align-items: center; gap: 6px; }
-.cc-settings-row select, .cc-settings-row input[type="number"] { background: var(--cc-input, #0d1319); border: 1px solid var(--cc-line, rgba(230,237,242,0.2)); color: var(--cc-text); border-radius: 6px; padding: 2px 6px; font-size: var(--app-fs-md); }
-.cc-settings-row input[type="number"] { width: 64px; }
-.cc-settings-seg { display: inline-flex; border: 1px solid var(--cc-line, rgba(230,237,242,0.18)); border-radius: 7px; overflow: hidden; }
-.cc-settings-seg { border-radius: var(--cc-ctl-radius); }
-.cc-settings-seg button { border: none; background: transparent; color: var(--cc-muted, #9fb2c0); padding: 3px 10px; font-size: var(--cc-ctl-fs, 12.5px); cursor: pointer; }
-.cc-settings-seg button + button { border-left: 1px solid var(--cc-line, rgba(230,237,242,0.14)); }
-.cc-settings-seg button.on { background: var(--cc-accent); color: var(--cc-accent-text); }
-.cc-settings-rowbtn { border: 1px dashed var(--cc-line, rgba(230,237,242,0.25)); background: transparent; color: var(--cc-text); border-radius: var(--cc-ctl-radius); padding: 4px 12px; cursor: pointer; align-self: flex-start; }
-.cc-settings-rowbtn:hover { border-color: var(--cc-accent); color: var(--cc-accent-text); }
-
-/* 设置条/歌名已迁入 tab 行（整行 sticky 钉顶）：原 .cc-score-head 行删除，空位收敛 */
-.cc-tabs-row .cc-score-meta {
-    position: relative; /* ⚙ 设置面板的定位基准 */
-    justify-content: flex-start;
-    gap: 10px;
+.cc-score.is-export {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 36px 46px 36px 56px;
 }
 
-.cc-tabs-row .cc-score-title {
-    align-self: center;
+/* 谱头：刊物级居中标题 + 调/拍号/速度副标 */
+.cc-sheet-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-bottom: 16px;
+    margin-bottom: 22px;
+    border-bottom: 1px solid var(--app-border);
+    position: relative;
+}
+
+.cc-sheet-head.compact {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+}
+
+.cc-sheet-head-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--app-text);
+    letter-spacing: -0.01em;
+}
+
+.cc-sheet-head-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--app-fs-sm);
+    color: var(--app-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.cc-sheet-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    position: relative;
 }
 
 .cc-score-title {
     background: transparent;
     border: 1px solid transparent;
-    border-radius: 6px;
+    border-radius: var(--cc-radius);
     color: var(--app-text);
-    font-size: 24px;
+    font-size: 25px;
     font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
     text-align: center;
-    padding: 2px 10px;
-    width: 280px;
-    /* 歌名在谱面上方居中（独立于 tab 行） */
-    display: block;
-    margin: 0 auto 14px;
+    padding: 2px 12px;
+    width: min(520px, 100%);
+    margin: 0;
+    box-sizing: border-box;
+    font-family: inherit;
 }
 
-.cc-score-title:hover,
-.cc-score-title:focus {
+.cc-score-title:not(.static):hover,
+.cc-score-title:not(.static):focus {
     border-color: var(--app-border-strong);
+    background: var(--app-panel-soft);
     outline: none;
 }
 
-.cc-score-meta {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 26px;
-    color: var(--app-text);
-    font-size: 14.5px;
-    font-weight: 500;
+.cc-score-local {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: var(--app-fs-xs);
+    font-weight: 600;
+    color: var(--app-warning);
+    border: 1px solid color-mix(in srgb, var(--app-warning) 55%, transparent);
+    background: color-mix(in srgb, var(--app-warning) 10%, transparent);
+    border-radius: var(--app-radius-pill);
+    padding: 1px 8px;
+    line-height: 1.5;
 }
 
-.cc-meta {
+.cc-sheet-meta {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    white-space: nowrap;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: var(--app-fs-md);
+    font-weight: 500;
+    color: var(--app-text-muted);
+    font-variant-numeric: tabular-nums;
 }
 
-.cc-meta select,
-.cc-meta input[type="number"] {
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 5px;
+.cc-sheet-meta-item.key {
     color: var(--app-text);
-    font-size: 13.5px;
     font-weight: 600;
-    padding: 1px 3px;
-    min-width: 0;
 }
 
-.cc-meta select:hover,
-.cc-meta select:focus,
-.cc-meta input[type="number"]:hover,
-.cc-meta input[type="number"]:focus {
-    border-color: var(--app-border-strong);
-    outline: none;
-    background: var(--app-bg-secondary);
-}
-
-.cc-meta input[type="number"] {
-    width: 46px;
-}
-
-.cc-meta-perline {
+.cc-meta-dot {
     color: var(--app-text-soft);
-    font-weight: 400;
+    opacity: 0.6;
 }
 
-/* 行：行首编号/段落 + 小节格 */
-.cc-line {
+.cc-export-footer {
+    position: absolute;
+    left: 56px;
+    right: 46px;
+    bottom: 16px;
     display: flex;
-    margin-bottom: 8px
+    justify-content: space-between;
+    font-size: var(--app-fs-xs);
+    color: var(--app-text-soft);
+    font-variant-numeric: tabular-nums;
 }
 
-.cc-line-head {
-    width: 14px;
-    flex: none;
+/* ============ 谱面系统行与小节网格 ============ */
+.cc-lines {
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
-    padding-right: 4px;
-    gap: 3px;
+    gap: 20px;
 }
 
-.cc-line-no-float {
-    position: absolute;
-    /* 左移进页边距：贴着小节线的外侧，不压线也不压拍格/图行 */
-    left: -18px;
-    top: 0;
-    z-index: 5;
-    pointer-events: none;
-    opacity: 0.7;
-}
-
-/* 有图行：小节线从图行下方(figH+8)起笔，行号跟着到同一高度、紧邻小节线——
-   不再钉在行顶（那里现在是和弦图，行号标在图旁实测被用户打回）；
-   行内还有角标带时再下移带宽(20+2)px */
-.cc-line:has(.cc-cell-figs.pad) .cc-line-no-float { top: calc(var(--cc-fig-h) + 2px); }
-.cc-line:has(.cc-cell-tags.in-flow) .cc-line-no-float { top: calc(var(--cc-fig-h) + 22px); }
-.cc-line { position: relative; }
-
-/* 移动端：左右边距全部收紧（寸土寸金） */
-@media (max-width: 640px) {
-    /* 窄屏下载/复制选项：双列网格紧凑排布（一排 7 项需 465px 放不下；双列比原来的 3 行紧凑） */
-    .menu-download-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 6px; }
-    .menu-download-row .menu-checkbox { padding: 2px 3px; border-radius: 6px; background: color-mix(in srgb, #fff 4%, transparent); gap: 3px; white-space: nowrap; justify-content: flex-start; }
-    .menu-download-row .menu-checkbox input { width: 12px; height: 12px; margin: 0; flex: none; }
-
-    /* 编辑页（静图/动图）：板缩到屏宽（自然宽远超手机屏），菜单面板堆叠不挤板 */
-    .fretboard-stage svg { max-width: 100%; height: auto; }
-    .fretboard-stage .fwt { flex: 0 0 auto; }
-    .menu { padding: 12px 0; }
-
-    /* 复制模式条：窄屏允许换行，长提示词在条内折行，不再把标题挤出屏 */
-    .cc-copybar { flex-wrap: wrap; gap: 4px 8px; padding: 6px 10px; font-size: var(--app-fs-sm); }
-    .cc-copybar-state { white-space: normal; line-height: 1.5; }
-    .app-main { padding: 2px !important; } /* lint-allow-important 断点承载层（实证：删后移动端布局变化，勿动） */
-
-    /* 拍格和弦记号全是固定 px（deg 24/num 19…），窄屏拍格变窄会溢出——整体等比缩（同钢琴 v125 zoom 方案） */
-    .cc-beat .csign, .cc-beat .cc-glyph { zoom: 0.78; }
-}
-
-/* 641-800px（横屏手机/小平板）：拍格仍偏窄，记号轻缩一档 */
-@media (min-width: 641px) and (max-width: 800px) {
-    .cc-beat .csign, .cc-beat .cc-glyph { zoom: 0.88; }
-}
-
-.cc-line-no {
-    color: var(--app-text-soft);
-    font-size: var(--app-fs-xs);
-}
-
-.cc-line-section {
-    color: var(--app-accent);
-    font-size: var(--app-fs-sm);
-    font-weight: 600;
-    cursor: pointer;
-    max-width: 90px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* 网格轨道由内联 style 按 rowsPerLine 定：小节等宽铺满整行（末行不满列宽也一致） */
-.cc-line-cells {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    flex: 1;
+.cc-line {
+    position: relative;
+    display: flex;
     min-width: 0;
 }
 
-/* 小节线（谱面刻版）：每小节左缘画细线（行首加粗）；特殊结尾画在右缘——
-   单线=细｜双线=细细｜终止=细+粗｜反复=点+细+粗；反复点是真圆点不是文字符号 */
-.cc-page {
-    --cc-bar-ink: var(--app-text-muted);
+.cc-line.brk {
+    border-top: 1px solid var(--app-border);
+    padding-top: 20px;
+    margin-top: 4px;
+}
+
+.cc-line-cells {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    flex: 1;
+    min-width: 0;
 }
 
 .cc-cell {
     position: relative;
     min-width: 0;
-    padding: 2px 9px 2px 6px;
     display: flex;
     flex-direction: column;
-    /* 左侧让开小节线的呼吸空间 */
 }
 
-.cc-cell::before {
-    /* 左小节线：只画拍格+歌词区，不延伸进上方的和弦图行 */
-    content: "";
-    position: absolute;
-    left: 0;
-    bottom: 20px; /* 止于歌词行上方，不遮歌词 */
-    width: 1.5px;
-    background: var(--cc-bar-ink);
-}
-.cc-cell:has(.cc-cell-figs.pad)::before { top: calc(var(--cc-fig-h) + 2px); } /* 图行占位高(图高+2 下边距)+2 格上内边距 以下才开始画线 */
-.cc-cell:not(:has(.cc-cell-figs.pad))::before { top: 0; }
-
-.cc-cell:first-child::before {
-    width: 3px;
-}
-
-/* 行首系统线加粗 */
-.cc-cell.cur {
-    background: var(--app-panel-soft);
-}
-
-/* 右缘结尾小节线 */
-.cc-cell.end-double::after {
-    content: "";
-    position: absolute;
-    right: 0;
-    top: 0;
-    bottom: 20px; /* 止于歌词行上方，不遮歌词 */
-    width: 1.5px;
-    background: var(--cc-bar-ink);
-    box-shadow: -4px 0 0 var(--cc-bar-ink);
-}
-
-.cc-cell.end-final::after {
-    /* 终止：细+粗 */
-    content: "";
-    position: absolute;
-    right: 0;
-    top: 0;
-    bottom: 20px; /* 止于歌词行上方，不遮歌词 */
-    width: 4px;
-    background: var(--cc-bar-ink);
-    box-shadow: -5.5px 0 0 var(--cc-bar-ink);
-}
-
-.cc-cell.end-repeatEnd::after {
-    /* 反复结束：细+粗（点另画） */
-    content: "";
-    position: absolute;
-    right: 0;
-    top: 0;
-    bottom: 20px; /* 止于歌词行上方，不遮歌词 */
-    width: 4px;
-    background: var(--cc-bar-ink);
-    box-shadow: -5.5px 0 0 var(--cc-bar-ink);
-}
-
-.cc-cell.end-repeatEnd,
-.cc-cell.end-final {
-    padding-right: 12px;
-}
-
-/* 右缘线（双线/终止/反复结束）与左侧小节线同口径：有图行时从图行下方起笔——
-   top:0 会贯通整个小节格，被和弦图行拉高到谱面上方 */
-.cc-cell:has(.cc-cell-figs.pad)::after { top: calc(var(--cc-fig-h) + 2px); }
-
-/* 反复双点居中于拍格行（有图行时避开图行:图高+8 边距 + 拍格半高 29px） */
-.cc-cell:has(.cc-cell-figs.pad) .cc-bardots { top: calc(var(--cc-fig-h) + 31px); }
-
-/* 反复结束紧跟反复开始（同一条小节线）：两符号并成标准 :||:，以小节线为轴左右对称——
-   粗线 4px 骑线居中 [-2,+2]；左细线由下一格的 ::before 画在 [-6.5,-5]，右细线由其 ::after 画在 [+5,+6.5]；
-   双点中心 ±10.5（span 8~13）。上一版粗线整体偏在结束格一侧、两侧细线/双点距离粗线不对称，实测打脸 */
-.cc-cell.repeat-joint { padding-right: 10px; }
-.cc-cell.repeat-joint.end-repeatEnd::after { right: -2px; box-shadow: none; }
-.cc-cell.repeat-joint .cc-bardots.end { right: 8px; }
-.cc-cell.repeat-joint + .cc-cell { padding-left: 10px; }
-.cc-cell.repeat-joint + .cc-cell.rep-start::before { left: -6.5px; width: 1.5px; box-shadow: none; }
-.cc-cell.repeat-joint + .cc-cell::after {
-    content: "";
-    position: absolute;
-    left: 5px;
-    top: calc(var(--cc-fig-h) + 22px);
-    bottom: 0;
-    width: 1.5px;
-    background: var(--cc-bar-ink);
-}
-.cc-cell.repeat-joint + .cc-cell .cc-bardots.start { left: 8px; }
-
-/* ×N 标识：有图行时落到拍格行右上（结束圆点上方），无图行贴小节顶 */
-.cc-cell:has(.cc-cell-figs.pad) .cc-repeat-times { top: calc(var(--cc-fig-h) + 6px); }
-
-/* 记号区让位（padding 不改列宽） */
-.cc-cell.rep-start {
-    padding-left: 12px;
-}
-
-/* 末小节尾部的加拍钮：很窄一条＋（不挤拍格），hover 亮起 */
-.cc-append-beat {
-    flex: 0 0 10px;
-    align-self: stretch;
+/* 顶部标记带（结尾括线 + 段落/转调）：行内统一等高，对齐下方图行与谱框 */
+.cc-cell-meta {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    background: transparent;
-    color: var(--app-text-muted, #9fb2c0);
-    font-size: var(--app-fs-xs);
-    line-height: 1;
-    cursor: pointer;
-    padding: 0;
-    opacity: 0.45;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 5px;
+    padding: 0 4px;
+    min-width: 0;
 }
 
-.cc-append-beat:hover {
-    opacity: 1;
-    color: var(--app-control-thumb-border, #e4a54b);
+.cc-volta-track {
+    position: relative;
+    height: 18px;
 }
 
-.cc-cell.rep-start::before {
-    /* 反复开始：粗+细（点另画） */
-    width: 4px;
-    box-shadow: 4.5px 0 0 var(--cc-bar-ink);
-}
-
-/* 反复记号双圆点（真实圆点，居中小节高度上下各一枚） */
-.cc-bardots {
-    position: absolute;
-    top: 50%;
-    width: 5px;
-    height: 5px;
-    margin-top: -2.5px;
-    pointer-events: none;
-    z-index: 2;
-}
-
-.cc-bardots::before,
-.cc-bardots::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--cc-bar-ink);
-}
-
-.cc-bardots::before {
-    top: -9px;
-}
-
-.cc-bardots::after {
-    top: 9px;
-}
-
-.cc-bardots.end {
-    right: 14px;
-}
-
-.cc-bardots.start {
-    left: 14px;
-}
-
-/* 指法图编辑器：hover 连线高亮——退格删连线的目标提示 */
-.figbe-board .connection:hover {
-    stroke-width: 5px !important; /* lint-allow-important 对抗 SVG/JS 内联样式（CSS 赢内联的唯一手段） */
-    filter: brightness(1.3);
-}
-
-/* 反复遍数标识（反复结束线 ×N）：浮在小节右上角。右移 24px 避开结束线(细+粗 0~9.5px)和双点(14~19px)——
-   原先 right:8 正好压在线上；字号 11→13px 稍大易读 */
-.cc-repeat-times {
-    position: absolute;
-    top: 2px;
-    right: 24px;
-    color: var(--app-accent-text);
-    font-size: 13px;
-    font-weight: 700;
-    pointer-events: none;
-    z-index: 2;
-}
-
-/* 结尾 volta 括线：同号连续小节连成一条横线（每格 span 全格宽，相邻格自然相连）；
-   段首（上一格不是同号结尾）加左竖钩 + 编号。有图行时顶部是 20px 标记带（文字底对齐），线压带顶不压字 */
 .cc-volta {
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 12px;
+    inset: 0 -4px auto -4px;
+    height: 15px;
     border-top: 1.5px solid var(--cc-bar-ink);
-    font-size: 12px;
+    font-size: var(--app-fs-xs);
     font-weight: 700;
-    line-height: 12px;
+    line-height: 15px;
     color: var(--app-text);
-    padding-left: 2px;
+    padding-left: 6px;
     pointer-events: none;
-    z-index: 3;
+    box-sizing: border-box;
 }
+
 .cc-volta.volta-start {
+    left: 2px;
     border-left: 1.5px solid var(--cc-bar-ink);
-    color: var(--app-accent-text);
-}
-.cc-volta.volta-end {
-    border-right: 1.5px solid var(--cc-bar-ink); /* 段尾收尾竖钩：跨小节延伸到此为止的可见标志 */
-}
-
-/* 展开态反复块：每一遍开头在第一拍左上角标遍号（1. / 2. …），紧贴和弦记号本身——
-   不在小节顶部的角标带里（那里有图行时会落到和弦图那一块）；收起时编号回到结尾括线上 */
-.cc-passmark {
-    position: absolute;
-    top: 0;
-    left: 1px;
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 11px;
     color: var(--cc-accent-text);
-    pointer-events: none;
 }
 
-/* 反复段展开/收起开关：钉在块首小节角标带的最左（反复开始处），只有图标、不带字——
-   ▸ 收起态 / ▾ 展开态。实心圆钮：描边 + 底色用和弦谱的强调色，高度与段落标记齐（18px），
-   不压到下方拍格；可点区域用伪元素向外扩 8px（触屏手指点得中），不影响角标带排版 */
+.cc-volta.volta-end {
+    right: 2px;
+    border-right: 1.5px solid var(--cc-bar-ink);
+}
+
+.cc-tags-track {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 22px;
+    padding-left: 2px;
+}
+
+.cc-sectionmark {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 8px;
+    border-radius: var(--cc-radius-sm);
+    border: 1px solid var(--cc-rehearsal-border);
+    background: var(--cc-rehearsal-bg);
+    color: var(--cc-accent-text);
+    font-size: var(--app-fs-xs);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.45;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.cc-sectionmark.editable {
+    cursor: pointer;
+}
+
+.cc-sectionmark.editable:hover {
+    border-color: var(--cc-accent);
+}
+
+.cc-keymark {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: var(--cc-radius-sm);
+    font-size: var(--app-fs-xs);
+    font-weight: 700;
+    line-height: 1.45;
+    color: var(--cc-key-ink);
+    background: var(--cc-key-bg);
+    border: 1px solid color-mix(in srgb, var(--cc-key-ink) 38%, transparent);
+    white-space: nowrap;
+}
+
 .cc-rep-toggle {
     position: relative;
     flex: none;
@@ -1119,7 +639,7 @@
     background: var(--cc-accent-weak);
     color: var(--cc-accent-text);
     border-radius: 50%;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
     line-height: 1;
     padding: 0;
@@ -1129,128 +649,330 @@
 .cc-rep-toggle::before {
     content: "";
     position: absolute;
-    inset: -8px;
-}
-
-/* 角标带浮在小节上方（没有图行）时，按钮再抬高 8px：底边离开小节线，不压反复线/小节线 */
-.cc-cell-tags:not(.in-flow) .cc-rep-toggle {
-    transform: translateY(-8px);
+    inset: -6px;
 }
 
 .cc-rep-toggle:hover {
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--cc-accent) 35%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--cc-accent) 32%, transparent);
 }
 
-.cc-add-cell {
-    flex: 0 0 44px;
-    margin-left: 6px;
-    border: 1.5px dashed var(--app-border-strong);
-    border-radius: var(--app-radius-xs);
-    background: transparent;
-    color: var(--app-text-soft);
-    font-size: 17px;
-    cursor: pointer;
-    transition: all 0.15s;
+/* ============ 指法图行（自然纵横比，按拍列锚定，不拉宽失真） ============ */
+.cc-cell-figs {
+    display: grid;
+    grid-template-columns: repeat(var(--cc-fig-n, 4), minmax(0, 1fr));
+    align-items: end;
+    column-gap: var(--cc-beat-gap);
+    padding: 0 8px 8px;
+    min-height: 0;
+    box-sizing: border-box;
 }
 
-.cc-add-cell:hover {
-    color: var(--app-accent);
-    border-color: var(--app-accent);
-    background: color-mix(in srgb, var(--app-accent) 6%, transparent);
+.cc-cell-figs.pad {
+    min-height: calc(var(--cc-fig-h) + 8px);
 }
 
-/* 拍格 */
-/* 图行与拍格同轨：grid 列数=槽位数(--cc-fig-n 由 JSX 按小节给)、列距=拍距(--cc-beat-gap 与 .cc-cell-slots 同源)，
-   每个图显式落在自己拍的列上(grid-column 内联)。右邻槽位没图时图 span 跨过去拉宽弦距，
-   几何恒为原始设计尺寸（整段宽×144），渲染由 --cc-fig-h 统一缩放至 72%（104/144），比例与原版一致 */
-/* pad：同行有图时全行占位（空小节也留同高带），记号才同线；整行无图(:empty 无 pad)不占高 */
-/* 图行高度单一来源 --cc-fig-h：svg 高 / pad 占位高(+4 下边距) / 小节线起点(再 +4 格上内边距) 三处同步。
-   图宽随之按比例长；窄拍格下 max-width:100% 夹住，相邻图至少隔一个拍距 + 图内左右留白 */
-.cc-page { --cc-fig-h: 132px; --cc-beat-gap: 5px; }
-.cc-cell-figs { display: grid; grid-template-columns: repeat(var(--cc-fig-n, 4), minmax(0, 1fr)); align-items: start; gap: var(--cc-beat-gap); margin-bottom: 2px; min-height: 0; }
-.cc-cell-figs:empty:not(.pad) { display: none; }
-.cc-cell-figs.pad { min-height: calc(var(--cc-fig-h) + 2px); }
-.cc-cell-figslot { display: flex; gap: 2px; min-width: 0; position: relative; }
-/* 占位带空槽：极淡虚线框（同行有图才出现），双击开编辑配图——空隙变功能槽 */
-.cc-cell-figslot .cc-figview { flex: 1; display: flex; justify-content: center; min-width: 0; }
-.cc-cell-figs svg { height: var(--cc-fig-h); width: auto; max-width: 100%; display: block; }
-/* 单图档再放大：溢出拍格两侧各 10%——溢出的只是 svg 透明边距(左品数位/右留白)，不遮点；
-   相邻图之间仍有对方品数 + 空隙分隔。flex:none 免被拍格当 flex 容器压回去；双图档两图挤一格，溢出会互叠，维持 100% */
-.cc-cell-figslot:not(.paired) .cc-figview svg { max-width: 120%; flex: none; }
-/* 跨拍图（限宽版）：几何按段宽生成但封顶 192px，渲染高=行高、宽按纵横比自动——不再出超长图；
-   图在段内左对齐（和弦记号在段首拍）。跨小节溢出图：figview 定宽=限幅后的渲染宽 */
-
-.cc-cell-figslot[data-cross] .cc-figview { flex: none; width: var(--cc-cross-w); justify-content: flex-start; }
-
-.cc-cell-slots {
-    position: relative; /* 展开态遍号（.cc-passmark）的定位基准：第一拍左上角 */
+.cc-cell-figslot {
     display: flex;
-    gap: 6px;
-    min-height: 78px;
-    /* 固定记号行高（不撑满小节格）：拍格不受图影响，全谱和弦记号永远同一条线 */
+    align-items: flex-end;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
 }
 
-/* 空拍也要看得见：以前 border 全透明 + 无 glyph，空小节只剩一根小节线，整张谱像坏了。
-   这里给一条很淡的网格线，既保持 8pu 的干净感，又能读出"这小节有几拍"。 */
-.cc-page {
-    --cc-grid-ink: rgba(180, 218, 232, 0.11);
+.cc-cell-figslot.spanned {
+    justify-content: flex-start;
 }
 
-html[data-theme="light"] .cc-page {
-    --cc-grid-ink: rgba(44, 76, 109, 0.15);
+.cc-cell-figslot .cc-figview {
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    max-width: 100%;
+    min-width: 0;
+    cursor: pointer;
 }
 
-/* 拍宽=拍号等分轨（100%=拍格行内宽，拍距同源 --cc-beat-gap）：满小节缩去末尾＋的 15px 后与原 flex:1 逐像素等宽；
-   部分小节（末尾＋追加未满的 1..n 拍）按正常拍宽左对齐、右侧留白——不再整格拉爆成一个大拍。
-   简略模式的配对拍格（.cc-beat-pair）维持 flex:1：其图行轨道按对数等分，不跟单拍宽 */
+.cc-score.mode-preview .cc-cell-figslot .cc-figview,
+.cc-score.mode-export .cc-cell-figslot .cc-figview {
+    cursor: default;
+}
+
+.cc-cell-figs svg {
+    height: var(--cc-fig-h);
+    width: auto;
+    max-width: 100%;
+    display: block;
+}
+
+.cc-cell-figslot.paired svg {
+    height: calc(var(--cc-fig-h) * 0.82);
+}
+
+/* ============ 节奏谱框带（小节线、反复点、×N、标色、行号全锚定于此） ============ */
+.cc-staff-band {
+    position: relative;
+    padding: 5px 8px;
+    background: var(--cc-staff-bg);
+    border-top: 1px solid var(--cc-staff-line);
+    border-bottom: 1px solid var(--cc-staff-line);
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.cc-cell.cur .cc-staff-band {
+    background: color-mix(in srgb, var(--cc-accent) 4%, var(--cc-staff-bg));
+}
+
+/* 行首演奏小节号：直接相对首格谱框带垂直居中，零魔法像素偏移 */
+.cc-line-no {
+    position: absolute;
+    left: -32px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    text-align: right;
+    color: var(--app-text-soft);
+    font-size: var(--app-fs-xs);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+    user-select: none;
+}
+
+/* 左小节线（首格系统线略粗） */
+.cc-staff-band::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: -1px;
+    bottom: -1px;
+    width: 1.5px;
+    background: var(--cc-bar-ink);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.cc-staff-band.first-in-row::before {
+    width: 2.5px;
+}
+
+/* 末格闭合右小节线 */
+.cc-staff-band.last-in-row.end-single::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: -1px;
+    bottom: -1px;
+    width: 1.5px;
+    background: var(--cc-bar-ink);
+    pointer-events: none;
+    z-index: 2;
+}
+
+/* 特殊结尾右小节线 */
+.cc-staff-band.end-double::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: -1px;
+    bottom: -1px;
+    width: 1.5px;
+    background: var(--cc-bar-ink);
+    box-shadow: -4px 0 0 var(--cc-bar-ink);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.cc-staff-band.end-final::after,
+.cc-staff-band.end-repeatEnd::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: -1px;
+    bottom: -1px;
+    width: 3.5px;
+    background: var(--cc-bar-ink);
+    box-shadow: -5px 0 0 var(--cc-bar-ink);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.cc-staff-band.rep-start::before {
+    width: 3.5px;
+    box-shadow: 4.5px 0 0 var(--cc-bar-ink);
+}
+
+.cc-staff-band.rep-start {
+    padding-left: 18px;
+}
+
+.cc-staff-band.end-repeatEnd,
+.cc-staff-band.end-final {
+    padding-right: 18px;
+}
+
+.cc-staff-band.end-double {
+    padding-right: 12px;
+}
+
+/* 相邻 :||: 对称合体 */
+.cc-staff-band.repeat-joint {
+    padding-right: 16px;
+}
+
+.cc-staff-band.repeat-joint.end-repeatEnd::after {
+    right: -1.75px;
+    box-shadow: none;
+}
+
+.cc-staff-band.repeat-joint .cc-bardots.end {
+    right: 10px;
+}
+
+.cc-staff-band.after-repeat-joint {
+    padding-left: 16px;
+}
+
+.cc-staff-band.after-repeat-joint.rep-start::before {
+    left: -6px;
+    width: 1.5px;
+    box-shadow: 11px 0 0 var(--cc-bar-ink);
+}
+
+.cc-staff-band.after-repeat-joint .cc-bardots.start {
+    left: 10px;
+}
+
+/* 反复圆点 */
+.cc-bardots {
+    position: absolute;
+    top: 50%;
+    width: 4.5px;
+    height: 4.5px;
+    margin-top: -2.25px;
+    pointer-events: none;
+    z-index: 3;
+}
+
+.cc-bardots::before,
+.cc-bardots::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    width: 4.5px;
+    height: 4.5px;
+    border-radius: 50%;
+    background: var(--cc-bar-ink);
+}
+
+.cc-bardots::before {
+    top: -8px;
+}
+
+.cc-bardots::after {
+    top: 8px;
+}
+
+.cc-bardots.start {
+    left: 12px;
+}
+
+.cc-bardots.end {
+    right: 12px;
+}
+
+/* 反复遍数标识 ×N */
+.cc-repeat-times {
+    position: absolute;
+    top: -17px;
+    right: 4px;
+    color: var(--cc-accent-text);
+    font-size: var(--app-fs-xs);
+    font-weight: 700;
+    pointer-events: none;
+    z-index: 3;
+}
+
+/* 展开态遍号 */
+.cc-passmark {
+    position: absolute;
+    top: -1px;
+    left: 2px;
+    font-size: var(--app-fs-2xs);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--cc-accent-text);
+    pointer-events: none;
+}
+
+/* ============ 拍格与和弦记号 ============ */
+.cc-cell-slots {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    gap: var(--cc-beat-gap);
+    min-height: 46px;
+}
+
 .cc-beat:not(.cc-beat-pair) {
-    box-sizing: border-box; /* 拍框含边框入轨宽：部分小节拍宽与满小节逐像素相等（content-box 会多出 2px 边框） */
-    flex: 0 1 calc((100% - (var(--cc-beats, 4) - 1) * var(--cc-beat-gap, 5px)) / var(--cc-beats, 4));
+    box-sizing: border-box;
+    flex: 0 1 calc((100% - (var(--cc-beats, 4) - 1) * var(--cc-beat-gap, 4px)) / var(--cc-beats, 4));
 }
 
 .cc-beat {
     flex: 1;
     position: relative;
-    border: 1.5px solid var(--cc-grid-ink);
-    border-radius: var(--app-radius-xs);
-    cursor: pointer;
+    border: 1px solid transparent;
+    border-radius: var(--cc-radius-sm);
     min-width: 0;
     display: flex;
     align-items: stretch;
     transition: background 0.12s, border-color 0.12s;
-    /* 双击拍格 = 弹和弦面板：记号是交互对象不是文本，双击不拉蓝选中 */
     user-select: none;
     -webkit-user-select: none;
 }
 
-.cc-beat>.cc-beat-units>.cc-beat-unit:only-child:empty::after {
+.cc-score.mode-edit .cc-beat {
+    cursor: pointer;
+}
+
+/* 拍间极细竖向节拍分隔线（取代喧宾夺主的每格矩形外框） */
+.cc-beat + .cc-beat::before {
+    content: "";
+    position: absolute;
+    left: calc(var(--cc-beat-gap, 4px) * -0.5 - 0.5px);
+    top: 22%;
+    bottom: 22%;
+    width: 1px;
+    background: var(--cc-beat-sep);
+    pointer-events: none;
+}
+
+/* 空拍极简中心节拍圆点（清晰指示拍数，毫无表格框线噪音） */
+.cc-beat > .cc-beat-units > .cc-beat-unit:only-child:empty::after {
     content: "";
     display: block;
-    width: 5px;
-    height: 5px;
+    width: 4px;
+    height: 4px;
     border-radius: 50%;
-    background: var(--cc-grid-ink);
-    /* 空拍中心一个小点：不是 glyph，跟「延音 —」「休止 0」区分得开，只用来读拍位 */
+    background: var(--cc-beat-dot);
 }
 
-.cc-beat:hover,
-.cc-beat.cur {
-    --cc-grid-ink: var(--cc-accent);
-}
-
-.cc-beat:hover {
+.cc-score.mode-edit .cc-beat:hover {
     background: var(--app-panel-soft);
+    border-color: var(--app-border);
 }
 
-.cc-beat.cur {
-    border-color: var(--app-accent);
-    background: color-mix(in srgb, var(--app-accent) 8%, transparent);
+.cc-score.mode-edit .cc-beat.cur {
+    border-color: var(--cc-accent);
+    background: var(--cc-accent-weak);
 }
 
 .cc-beat.playing,
 .cc-beat-unit.playing {
-    border-color: var(--app-success);
-    background: color-mix(in srgb, var(--app-success) 10%, transparent);
+    border-color: var(--cc-accent);
+    background: var(--cc-accent-weak);
 }
 
 .cc-beat-splitmark {
@@ -1259,6 +981,7 @@ html[data-theme="light"] .cc-page {
     right: 3px;
     color: var(--app-text-soft);
     font-size: 9px;
+    opacity: 0.7;
 }
 
 .cc-beat-units {
@@ -1266,513 +989,36 @@ html[data-theme="light"] .cc-page {
     flex-direction: column;
     gap: 1px;
     width: 100%;
+    min-width: 0;
 }
 
 .cc-beat-units.halved {
     flex-direction: row;
 }
 
+.cc-beat.cc-beat-pair .cc-beat-units.halved {
+    gap: 2px;
+}
+
 .cc-beat-unit {
     flex: 1;
     display: flex;
     flex-direction: column;
-    /* 记号垂直居中于拍格：拍格等高（同行 stretch+固定行高），居中即所有记号中心同一条水平线 */
     align-items: center;
     justify-content: center;
     gap: 1px;
-    border-radius: 5px;
+    border-radius: var(--cc-radius-sm);
     position: relative;
     min-height: 24px;
-    padding: 6px 2px;
+    min-width: 0;
+    padding: 4px 2px;
 }
 
 .cc-beat-unit.cur {
-    outline: 1px solid var(--app-accent);
-    background: var(--app-panel-soft);
-}
-
-/* 和弦竖排记号（8pu 式：主行 1M/3m + 副行 7 下沉小字） */
-/* 8pu 式单行内联和弦记号：4M7 / 57 / 6m / 5M/7 —— 数字+质量+扩展一行 */
-.cc-chordsign {
-    display: inline-flex;
-    align-items: baseline;
-    font-size: 16.5px;
-    font-weight: 600;
-    line-height: 1.15;
-    white-space: nowrap;
-}
-
-.cc-chordsign-compact {
-    font-size: var(--app-fs-md);
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.cc-glyph {
-    color: var(--app-text-muted);
-    font-size: 16px;
-}
-
-.cc-glyph.hold {
-    color: var(--app-text-muted);
-}
-
-.cc-glyph.empty {
-    opacity: 0.38;
-    font-size: var(--app-fs-md);
-    transition: opacity 0.12s;
-}
-
-.cc-beat:hover .cc-glyph.empty {
-    opacity: 0.8;
-}
-
-.cc-beat.cur .cc-glyph.empty {
-    opacity: 0.95;
-    color: var(--app-accent);
-}
-
-.cc-rhythm-mark {
-    position: absolute;
-    bottom: 0;
-    right: 3px;
-    font-size: 8.5px;
-    color: var(--app-accent);
-}
-
-/* 歌词：贴小节下、透明输入 */
-.cc-cell-lyrics { margin-top: auto; }
-.cc-cell-lyrics {
-    width: 100%;
-    margin-top: 0; /* 外边距在 .cc-lyrics-wrap 上:覆盖层 inset:0 才与输入文字同高(粗字不悬空) */
-    background: transparent;
-    border: none;
-    border-bottom: 1px dashed transparent;
-    color: var(--app-text);
-    font-size: var(--app-fs-md);
-    padding: 3px 4px;
-    text-align: center;
-}
-
-.cc-cell-lyrics:hover,
-.cc-cell-lyrics:focus {
-    outline: none;
-    border-bottom-color: var(--app-border-strong);
-}
-
-.cc-cell-lyrics:not(.has) {
-    opacity: 0;
-    transition: opacity 0.12s;
-}
-
-.cc-cell:hover .cc-cell-lyrics,
-.cc-cell-lyrics:focus {
-    opacity: 1;
-}
-
-/* 整行都没有歌词：该行歌词带压成细条，省一行高——
-   输入框仍在（悬停见虚线、点击可补词），词一落地（blur 落库）该行自动恢复全高 */
-.cc-page .cc-line.no-lyrics .cc-cell-lyrics {
-    padding: 0 4px;
-    height: 14px;
-    line-height: 14px;
-    font-size: var(--app-fs-xs);
-}
-.cc-page .cc-line.no-lyrics .cc-lyrics-wrap { margin-top: 0; }
-
-/* 歌词局部加粗（选中段 Ctrl+B / 无选中整句）：
-   有粗区间时输入文字透明只留光标，粗样式渲染在等距覆盖层上——编辑仍是原生 input */
-.cc-lyrics-wrap { position: relative; display: block; margin-top: 10px; }
-.cc-cell-lyrics.has-b { color: transparent; caret-color: var(--app-text); }
-.cc-lyrics-wrap:focus-within .cc-cell-lyrics.has-b { color: var(--app-text); } /* 聚焦编辑时输入实显(粗样式让位),失焦交回覆盖层 */
-.cc-lyrics-wrap:focus-within .cc-lyrics-rich { opacity: 0; }
-.cc-lyrics-rich {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    padding: 3px 4px;
-    text-align: center;
-    font-size: var(--app-fs-sm);
-    color: var(--app-text);
-    white-space: pre;
-    overflow: hidden;
-}
-
-/* 小节「⋯」操作按钮与菜单 */
-
-.cc-mmenu {
-    /* 右键小节菜单：fixed 锚在鼠标右下 +6px（JS 视口钳制），不再贴小节格右上角——原位会正好被光标压住 */
-    position: fixed;
-    z-index: var(--z-overlay);
-    /* 340px：转调选择器一行放得下（主音+调式+♭♯+清除≈300px），不挤成竖排 */
-    min-width: 340px;
-    background: var(--app-panel-strong);
-    border: 1px solid var(--app-border-strong);
-    border-radius: var(--app-radius-sm);
-    padding: 5px;
-    box-shadow: 0 12px 34px color-mix(in srgb, #000 22%, transparent);
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-}
-
-.cc-mmenu>button {
-    background: transparent;
-    border: none;
-    border-radius: 7px;
-    color: var(--app-text);
-    font-size: var(--app-fs-md);
-    padding: 7px 10px;
-    cursor: pointer;
-    text-align: left;
-    white-space: nowrap;
-}
-
-.cc-mmenu>button:hover {
-    background: var(--app-panel-soft);
-}
-
-.cc-mmenu>button.danger {
-    color: var(--app-danger);
-}
-
-.cc-mmenu-label {
-    color: var(--app-text-soft);
-    font-size: var(--app-fs-xs);
-    padding: 6px 10px 2px;
-}
-
-.cc-mmenu-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 3px;
-    padding: 2px 6px 4px;
-}
-
-.cc-mmenu-row button {
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: 6px;
-    color: var(--app-text);
-    font-size: var(--app-fs-sm);
-    padding: 4px 8px;
-    cursor: pointer;
-}
-
-.cc-mmenu-row button.on {
-    border-color: var(--app-accent);
-    color: var(--app-accent-text);
-    background: var(--app-panel-soft);
-}
-
-/* 反复遍数自定义输入框：与行内按钮同框感（窄数字框，隐藏 spinner 防挤压） */
-.cc-mmenu-row .cc-mmenu-custom {
-    width: 52px;
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: 6px;
-    color: var(--app-text);
-    font: inherit;
-    padding: 4px 6px;
-    text-align: center;
-    -moz-appearance: textfield;
-    appearance: textfield;
-}
-.cc-mmenu-row .cc-mmenu-custom::-webkit-outer-spin-button,
-.cc-mmenu-row .cc-mmenu-custom::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-}
-.cc-mmenu-row .cc-mmenu-custom:focus {
-    outline: none;
-    border-color: var(--app-accent);
-}
-
-.cc-mmenu-row button.danger {
-    color: var(--app-danger);
-}
-
-/* 选中联动脉冲 */
-@keyframes ccPulse {
-    0% {
-        box-shadow: 0 0 0 0 color-mix(in srgb, var(--app-accent) 55%, transparent);
-    }
-
-    100% {
-        box-shadow: 0 0 0 9px color-mix(in srgb, var(--app-accent) 0%, transparent);
-    }
-}
-
-.cc-panel-pulse {
-    border-radius: 12px;
-    animation: ccPulse 0.45s ease-out;
-}
-
-/* 输入中提示 */
-.cc-typing {
-    color: var(--app-accent-text);
-    font-size: var(--app-fs-sm);
-    font-weight: 600;
-    margin-left: 8px;
-}
-
-.cc-hint {
-    color: var(--app-text-soft);
-    font-size: var(--app-fs-sm);
-}
-
-/* 旧侧栏（保留旧规则无害，已不使用） */
-/* 侧栏：和弦面板 */
-.cc-side {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    position: sticky;
-    top: 62px;
-}
-
-.cc-panel {
-    background: var(--app-panel);
-    border: 1px solid var(--app-border);
-    border-radius: 12px;
-    padding: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.cc-panel-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--app-border);
-}
-
-.cc-panel-pos {
-    color: var(--app-accent-text);
-    font-size: var(--app-fs-md);
-    font-weight: 600;
-}
-
-.cc-panel-actions {
-    display: inline-flex;
-    gap: 2px;
-}
-
-.cc-panel-actions button {
-    min-width: 26px;
-    height: 24px;
-    background: transparent;
-    border: 1px solid var(--app-border);
-    border-radius: 6px;
-    color: var(--app-text-muted);
-    cursor: pointer;
-    font-size: var(--app-fs-sm);
-}
-
-.cc-panel-actions button:hover:not(:disabled) {
-    color: var(--app-accent-text);
-    border-color: var(--app-accent);
-}
-
-.cc-panel-actions button:disabled {
-    opacity: 0.35;
-    cursor: default;
-}
-
-.cc-panel-actions button.danger:hover:not(:disabled) {
-    color: var(--app-danger);
-    border-color: var(--app-danger);
-}
-
-.cc-panel-sec {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.cc-panel-title {
-    color: var(--app-text-soft);
-    font-size: var(--app-fs-sm);
-}
-
-.cc-grid7 {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 5px;
-}
-
-.cc-wrap {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-}
-
-.cc-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-}
-
-.cc-chip {
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: var(--app-radius-xs);
-    color: var(--app-text);
-    cursor: pointer;
-    padding: 7px 0 6px;
-    font-size: 14.5px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    line-height: 1.15;
-}
-
-.cc-chip:hover:not(:disabled) {
-    border-color: var(--app-border-strong);
-}
-
-.cc-chip:disabled {
-    opacity: 0.35;
-    cursor: default;
-}
-
-.cc-chip.on {
-    border-color: var(--app-accent);
-    color: var(--app-accent-text);
-    background: var(--app-panel-soft);
-}
-
-.cc-chip.sm {
-    flex-direction: row;
-    padding: 5px 11px;
-    font-size: var(--app-fs-md);
-}
-
-.cc-chip.xs {
-    display: inline-flex;
-    padding: 1px 7px;
-    font-size: var(--app-fs-sm);
-}
-
-.cc-acc-group {
-    display: inline-flex;
-    gap: 3px;
-    margin-left: auto;
-}
-
-.cc-panel-title {
-    display: flex;
-    align-items: center;
-}
-
-.cc-chip-sub {
-    font-size: var(--app-fs-2xs);
-    color: var(--app-text-soft);
-}
-
-.cc-chip.on .cc-chip-sub {
-    color: var(--app-accent);
-}
-
-.cc-panel-preview {
-    color: var(--app-accent-text);
-    font-size: var(--app-fs-md);
-    border-top: 1px dashed var(--app-border);
-    padding-top: 8px;
-}
-
-.cc-panel-preview.dim {
-    color: var(--app-text-soft);
-}
-
-html[data-theme="light"] .cc-score,
-html[data-theme="light"] .cc-panel,
-html[data-theme="light"] .cc-toolbar {
-    background: #ffffff;
-}
-
-html[data-theme="light"] .cc-score {
-    box-shadow: 0 1px 3px rgba(15, 35, 55, 0.06), 0 8px 28px rgba(15, 35, 55, 0.05);
-}
-
-html[data-theme="light"] .cc-cell-tools {
-    box-shadow: 0 4px 14px rgba(20, 40, 60, 0.14);
-}
-
-/* ============ 和弦谱页：页面级强调色（v24 起并回应用金色，全应用一套强调色） ============ */
-.cc-page {
-    --cc-accent: var(--app-accent);
-    --cc-accent-weak: color-mix(in srgb, var(--app-accent) 13%, transparent);
-    --cc-accent-text: var(--app-accent-text);
-}
-
-.cc-page .top-nav-tab.on {
-    color: var(--app-accent-text);
-}
-
-/* 选中/高亮全换蓝 */
-.cc-page .cc-beat.cur {
-    border-color: var(--cc-accent);
+    outline: 1px solid var(--cc-accent);
     background: var(--cc-accent-weak);
 }
 
-.cc-page .cc-beat:hover {
-    background: var(--cc-accent-weak);
-}
-
-.cc-page .cc-beat.playing,
-.cc-page .cc-beat-unit.playing {
-    border-color: var(--cc-accent);
-    background: var(--cc-accent-weak);
-}
-
-.cc-page .cc-beat-unit.cur {
-    outline-color: var(--cc-accent);
-    background: var(--cc-accent-weak);
-}
-
-.cc-page .cc-tooltabs button.on {
-    color: var(--cc-accent-text);
-    border-bottom-color: var(--cc-accent);
-}
-
-.cc-page 
-
-.cc-page 
-
-.cc-page .cc-chip.on,
-.cc-page .cc-cp-deg.on,
-.cc-page .cc-cp-quals button.on,
-.cc-page .cc-cp-accrow button.on,
-.cc-page .cc-cp-rhythms button.on,
-.cc-page .cc-cp-tabs button.on,
-.cc-page .cc-mmenu-row button.on {
-    border-color: var(--cc-accent);
-    color: var(--cc-accent-text);
-    background: var(--cc-accent-weak);
-}
-
-.cc-page .cc-cp-menu button:hover:not(:disabled) {
-    border-color: var(--cc-accent);
-    color: var(--cc-accent-text);
-}
-
-.cc-page .cc-line-section,
-.cc-page .cc-panel-pos {
-    color: var(--cc-accent-text);
-}
-
-.cc-page .cc-cell:hover .cc-glyph.empty {
-    color: var(--cc-accent);
-}
-
-.cc-page .cc-beat.cur .cc-glyph.empty {
-    color: var(--cc-accent);
-}
-
-/* 和弦槽旁的小＋（拆分） */
 .cc-add-beat-btn {
     position: absolute;
     top: 50%;
@@ -1799,9 +1045,35 @@ html[data-theme="light"] .cc-cell-tools {
     color: var(--cc-accent-text);
 }
 
-/* 延音/休止字形 */
+.cc-append-beat {
+    flex: 0 0 12px;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    color: var(--app-text-soft);
+    font-size: var(--app-fs-xs);
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    opacity: 0.45;
+}
+
+.cc-append-beat:hover {
+    opacity: 1;
+    color: var(--cc-accent-text);
+}
+
+.cc-glyph {
+    color: var(--app-text-muted);
+    font-size: 19px;
+    line-height: 1;
+}
+
 .cc-glyph.hold {
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -1px;
 }
 
@@ -1809,26 +1081,660 @@ html[data-theme="light"] .cc-cell-tools {
     font-weight: 600;
 }
 
-/* 构建版本水印（左下角，钢琴条上方——右下被配图悬浮卡占据） */
-.cc-build-ver {
-    position: fixed;
-    left: 12px;
-    bottom: 10px;
-    z-index: var(--z-build-ver);
+.cc-rhythm-mark {
+    position: absolute;
+    bottom: 1px;
+    right: 3px;
+    font-size: 9px;
+    color: var(--cc-accent-text);
+    line-height: 1;
+}
+
+/* ============ 和弦记号（8pu 级数上标正字法） ============ */
+.csign {
+    position: relative;
+    display: inline-flex;
+    align-items: stretch;
+    justify-content: center;
+    max-width: 100%;
+    line-height: 1;
+    color: var(--app-text);
+    white-space: nowrap;
+}
+
+.csign-deg {
+    font-size: inherit;
+    font-weight: 700;
+    align-self: center;
+    letter-spacing: -0.02em;
+}
+
+.csign-sfx {
+    font-size: 0.78em;
+    font-weight: 600;
+    align-self: center;
+    color: var(--app-text-muted);
+}
+
+.csign-sup .csign-sfx {
+    font-size: 0.62em;
+    align-self: flex-start;
+    margin: -1px 0 0 1px;
+}
+
+.csign-bass {
+    font-size: 0.54em;
+    font-weight: 600;
+    color: var(--app-text-soft);
+    align-self: flex-end;
+    margin: 0 1px 1px 1px;
+}
+
+.csign-sup .csign-bass {
+    font-size: 0.48em;
+}
+
+.csign-sm .csign-deg {
+    font-size: 0.7em;
+}
+
+.csign-sm .csign-sfx {
+    font-size: 0.78em;
+}
+
+.csign-sm.csign-sup .csign-sfx {
+    font-size: 0.60em;
+    margin-top: 1px;
+}
+
+.cc-beat .csign-deg {
+    font-size: 22px;
+}
+
+.cc-beat .csign-sfx {
+    font-size: 16px;
+}
+
+.cc-beat .csign-sup .csign-sfx {
+    font-size: 13.5px;
+}
+
+.cc-beat .csign-sup .csign-num {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--app-text);
+}
+
+.csign-sup .csign-num {
+    font-size: 0.72em;
+}
+
+.cc-beat .csign-bass {
+    font-size: var(--app-fs-sm);
+}
+
+.cc-beat .csign-sm .csign-deg {
+    font-size: 15px;
+}
+
+.cc-beat .csign-sm .csign-sfx {
+    font-size: 11.5px;
+}
+
+.cc-beat .csign-sm.csign-sup .csign-sfx {
+    font-size: 9.5px;
+}
+
+.cc-beat .csign-sm.csign-sup .csign-num {
+    font-size: 12.5px;
+}
+
+.csign-sm.csign-sup .csign-num {
+    font-size: 0.68em;
+}
+
+/* ============ 歌词带 ============ */
+.cc-lyrics-wrap {
+    position: relative;
+    display: block;
+    margin-top: 6px;
+}
+
+.cc-cell-lyrics {
+    width: 100%;
+    box-sizing: border-box;
+    background: transparent;
+    border: none;
+    border-bottom: 1px dashed transparent;
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-sm);
+    line-height: 1.45;
+    padding: 2px 6px;
+    text-align: center;
+    font-family: inherit;
+}
+
+.cc-cell-lyrics:hover,
+.cc-cell-lyrics:focus {
+    outline: none;
+    border-bottom-color: var(--app-border-strong);
+    color: var(--app-text);
+}
+
+.cc-cell-lyrics:not(.has) {
+    opacity: 0;
+    transition: opacity 0.12s;
+}
+
+.cc-cell:hover .cc-cell-lyrics,
+.cc-cell-lyrics:focus {
+    opacity: 1;
+}
+
+.cc-line.no-lyrics .cc-cell-lyrics {
+    padding: 0 6px;
+    height: 14px;
+    line-height: 14px;
+    font-size: var(--app-fs-xs);
+}
+
+.cc-line.no-lyrics .cc-lyrics-wrap {
+    margin-top: 2px;
+}
+
+.cc-cell-lyrics.has-b {
+    color: transparent;
+    caret-color: var(--app-text);
+}
+
+.cc-lyrics-wrap:focus-within .cc-cell-lyrics.has-b {
+    color: var(--app-text);
+}
+
+.cc-lyrics-wrap:focus-within .cc-lyrics-rich {
+    opacity: 0;
+}
+
+.cc-lyrics-rich {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    padding: 2px 6px;
+    text-align: center;
+    font-size: var(--app-fs-sm);
+    line-height: 1.45;
+    color: var(--app-text-muted);
+    white-space: pre;
+    overflow: hidden;
+}
+
+.cc-lyrics-rich b,
+.cc-lyrics-static b {
+    font-weight: 700;
+    color: var(--app-text);
+}
+
+.cc-lyrics-static {
+    margin-top: 6px;
+    padding: 0 8px;
+    font-size: var(--app-fs-sm);
+    line-height: 1.45;
+    color: var(--app-text-muted);
+    text-align: center;
+    word-break: break-word;
+    min-height: 18px;
+}
+
+/* ============ Q 复制模式 ============ */
+.cc-copybar {
+    position: sticky;
+    top: var(--cc-toolbar-h, 52px);
+    z-index: var(--z-copybar);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: color-mix(in srgb, var(--cc-accent) 12%, var(--app-panel-strong));
+    border: 1px solid var(--cc-accent);
+    border-radius: var(--app-radius-sm);
+    padding: 7px 12px;
+    margin-bottom: 14px;
+    font-size: var(--app-fs-md);
+    color: var(--app-text);
+    animation: ccModalIn 0.14s ease-out;
+}
+
+.cc-copybar b {
+    color: var(--cc-accent-text);
+    white-space: nowrap;
+}
+
+.cc-copybar-state {
+    color: var(--app-text-muted);
+}
+
+.cc-copybar kbd {
+    background: var(--app-panel-soft);
+    border: 1px solid var(--app-border);
+    border-radius: 4px;
+    padding: 0 4px;
     font-size: var(--app-fs-2xs);
     color: var(--app-text-soft);
-    opacity: 0.6;
+}
+
+.cc-page.cc-copying {
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.cc-page.cc-copying .cc-line-cells {
+    cursor: pointer;
+}
+
+.cc-page.cc-copying .cc-cell > * {
     pointer-events: none;
 }
 
-/* 转调步进器：主音下拉 + 大调/小调 + ♭/♯ 升降半音 + × 清除 */
-.cc-key-stepper {
+.cc-page.cc-copying .cc-cell {
+    opacity: 0.42;
+    transition: opacity 0.15s;
+}
+
+.cc-page.cc-copying .cc-cell.sel {
+    opacity: 1;
+    background: var(--cc-accent-weak);
+    border-top: 2px solid var(--cc-accent);
+    border-bottom: 2px solid var(--cc-accent);
+}
+
+.cc-page.cc-copying .cc-cell.sel-first {
+    border-left: 2px solid var(--cc-accent);
+    border-radius: var(--cc-radius) 0 0 var(--cc-radius);
+}
+
+.cc-page.cc-copying .cc-cell.sel-last {
+    border-right: 2px solid var(--cc-accent);
+    border-radius: 0 var(--cc-radius) var(--cc-radius) 0;
+}
+
+.cc-page.cc-copying .cc-cell.sel-first.sel-last {
+    border-radius: var(--cc-radius);
+}
+
+/* ============ 就地和弦面板（ChordPopup） ============ */
+.cc-cp-wrap {
+    position: absolute;
+    z-index: var(--z-popover-lg);
+}
+
+.cc-cp {
+    position: relative;
+    width: 404px;
+    background: var(--app-panel-strong);
+    border: 1px solid var(--app-border-strong);
+    border-radius: var(--app-radius-sm);
+    padding: 12px;
+    box-shadow: var(--app-shadow-md);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-sizing: border-box;
+}
+
+.cc-cp-menu {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--app-border);
+}
+
+.cc-cp-cur {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    padding: 2px 9px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--cc-radius);
+    background: var(--app-panel-soft);
+    font-weight: 600;
+    min-height: 24px;
 }
 
-/* ===== 统一的应用内下拉 UiSelect（原生 select 的弹出列表由浏览器绘制＝白底，不跟主题；全应用一个组件） ===== */
+.cc-cp-cur .csign {
+    font-size: 15px;
+}
+
+.cc-cp-cur small {
+    font-size: var(--app-fs-xs);
+    color: var(--app-text-soft);
+    font-weight: 400;
+}
+
+.cc-cp-menu button {
+    background: var(--app-panel-soft);
+    border: 1px solid var(--app-border);
+    border-radius: var(--cc-radius);
+    color: var(--app-text-muted);
+    cursor: pointer;
+    font-size: var(--app-fs-sm);
+    padding: 4px 9px;
+}
+
+.cc-cp-menu button:hover:not(:disabled) {
+    border-color: var(--cc-accent);
+    color: var(--cc-accent-text);
+}
+
+.cc-cp-menu button:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.cc-cp-menu button.danger:hover:not(:disabled) {
+    border-color: var(--app-danger);
+    color: var(--app-danger);
+}
+
+.cc-cp-menu .cc-cp-back {
+    margin-left: auto;
+}
+
+.cc-cp-attach {
+    flex: none;
+    white-space: nowrap;
+}
+
+.cc-cp-attach.has,
+.cc-cp-keytoggle.on {
+    color: var(--cc-accent-text);
+    border-color: var(--cc-accent);
+    background: var(--cc-accent-weak);
+}
+
+.cc-cp-keyrow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 2px 2px;
+}
+
+.cc-cp-keyrow .cc-key-stepper .cc-key-root .ui-select-btn {
+    color: var(--cc-accent-text);
+}
+
+.cc-cp-degrees {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+}
+
+.cc-cp-deg {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    background: var(--app-bg-secondary);
+    border: 1px solid var(--app-border);
+    border-radius: var(--cc-radius);
+    color: var(--app-text);
+    cursor: pointer;
+    padding: 8px 0 6px;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.cc-cp-deg small {
+    font-size: var(--app-fs-2xs);
+    font-weight: 400;
+    color: var(--app-text-soft);
+}
+
+.cc-cp-deg:hover:not(:disabled) {
+    border-color: var(--app-border-strong);
+}
+
+.cc-cp-deg.on {
+    border-color: var(--cc-accent);
+    color: var(--cc-accent-text);
+    background: var(--cc-accent-weak);
+}
+
+.cc-cp-deg:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.cc-cp-table {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-top: 1px solid var(--app-border);
+    padding-top: 9px;
+}
+
+.cc-cp-qgroup {
+    display: grid;
+    grid-template-columns: 44px repeat(7, 1fr);
+    gap: 6px;
+    align-items: center;
+}
+
+.cc-cp-qlabel {
+    font-size: var(--app-fs-xs);
+    color: var(--app-text-soft);
+    text-align: right;
+    padding-right: 2px;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.cc-cp-q {
+    width: 100%;
+    min-width: 0;
+    height: 30px;
+    padding: 0 2px;
+    background: var(--app-bg-secondary);
+    border: 1px solid var(--app-border);
+    border-radius: var(--cc-radius-sm);
+    color: var(--app-text);
+    font-size: var(--app-fs-sm);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.cc-cp-q:hover:not(:disabled) {
+    border-color: var(--app-border-strong);
+}
+
+.cc-cp-q.on {
+    border-color: var(--cc-accent);
+    color: var(--cc-accent-text);
+    background: var(--cc-accent-weak);
+    font-weight: 600;
+}
+
+.cc-cp-q:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.cc-cp-qgroup .cc-cp-hint {
+    grid-column: 5 / -1;
+    font-size: var(--app-fs-xs);
+    color: var(--app-text-soft);
+    white-space: nowrap;
+}
+
+.cc-cp-typing {
+    color: var(--cc-accent-text);
+    font-size: var(--app-fs-sm);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.cc-cp-rhythms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.cc-cp-rhythms button {
+    height: 30px;
+    background: var(--app-bg-secondary);
+    border: 1px solid var(--app-border);
+    border-radius: var(--cc-radius-sm);
+    color: var(--app-text);
+    font-size: var(--app-fs-md);
+    padding: 0 12px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.cc-cp-rhythms button.on {
+    border-color: var(--cc-accent);
+    color: var(--cc-accent-text);
+    background: var(--cc-accent-weak);
+    font-weight: 600;
+}
+
+.cc-cp-tabs {
+    display: flex;
+    gap: 6px;
+    margin-top: 4px;
+    border-top: 1px solid var(--app-border);
+    padding-top: 8px;
+}
+
+.cc-cp-tabs button {
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    background: transparent;
+    border: none;
+    border-radius: var(--cc-radius-sm);
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-md);
+    padding: 6px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.cc-cp-tabs button.on {
+    color: var(--cc-accent-text);
+    background: var(--cc-accent-weak);
+    font-weight: 600;
+}
+
+.cc-cp-tabs kbd {
+    font-size: var(--app-fs-2xs);
+    border: 1px solid var(--app-border);
+    border-radius: 3px;
+    padding: 0 4px;
+    color: var(--app-text-soft);
+}
+
+/* ============ 小节右键菜单（.cc-mmenu） ============ */
+.cc-mmenu {
+    position: fixed;
+    z-index: var(--z-overlay);
+    min-width: 340px;
+    background: var(--app-panel-strong);
+    border: 1px solid var(--app-border-strong);
+    border-radius: var(--app-radius-sm);
+    padding: 6px;
+    box-shadow: var(--app-shadow-md);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.cc-mmenu-label {
+    color: var(--app-text-soft);
+    font-size: var(--app-fs-xs);
+    font-weight: 600;
+    padding: 6px 8px 2px;
+}
+
+.cc-mmenu-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 2px 6px 4px;
+}
+
+.cc-mmenu-row button {
+    background: var(--app-bg-secondary);
+    border: 1px solid var(--app-border);
+    border-radius: var(--cc-radius-sm);
+    color: var(--app-text);
+    font-size: var(--app-fs-sm);
+    padding: 4px 9px;
+    cursor: pointer;
+}
+
+.cc-mmenu-row button:hover {
+    border-color: var(--app-border-strong);
+}
+
+.cc-mmenu-row button.on {
+    border-color: var(--cc-accent);
+    color: var(--cc-accent-text);
+    background: var(--cc-accent-weak);
+    font-weight: 600;
+}
+
+.cc-mmenu-row button.danger {
+    color: var(--app-danger);
+}
+
+.cc-mmenu-row .cc-mmenu-custom {
+    width: 52px;
+    background: var(--app-bg-secondary);
+    border: 1px solid var(--app-border);
+    border-radius: var(--cc-radius-sm);
+    color: var(--app-text);
+    font: inherit;
+    font-size: var(--app-fs-sm);
+    padding: 3px 6px;
+    text-align: center;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.cc-mmenu-row .cc-mmenu-custom::-webkit-outer-spin-button,
+.cc-mmenu-row .cc-mmenu-custom::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.cc-mmenu-row .cc-mmenu-custom:focus {
+    outline: none;
+    border-color: var(--cc-accent);
+}
+
+.cc-tint {
+    width: 26px;
+    height: 26px;
+    border-radius: var(--cc-radius);
+    border: 1.5px solid var(--app-border);
+    cursor: pointer;
+}
+
+.cc-tint.red { background: rgba(240, 138, 132, 0.35); /* lint-allow-color 色板镜像 colorConfig.js */ }
+.cc-tint.blue { background: rgba(61, 139, 255, 0.35); /* lint-allow-color 色板镜像 colorConfig.js */ }
+.cc-tint.green { background: rgba(136, 211, 159, 0.35); /* lint-allow-color 色板镜像 colorConfig.js */ }
+.cc-tint.gold { background: rgba(243, 186, 98, 0.4); /* lint-allow-color 色板镜像 colorConfig.js */ }
+
+.cc-tint.on {
+    border-color: var(--cc-accent);
+    box-shadow: 0 0 0 2px var(--cc-accent-weak);
+}
+
+/* ============ 统一下拉选择器 UiSelect 与转调步进器 KeyPicker ============ */
 .ui-select {
     display: inline-flex;
     flex-direction: column;
@@ -1836,6 +1742,10 @@ html[data-theme="light"] .cc-cell-tools {
     gap: 6px;
     flex: none;
     min-width: 0;
+}
+
+.ui-select.menu-absolute {
+    position: relative;
 }
 
 .ui-select-btn,
@@ -1848,9 +1758,9 @@ html[data-theme="light"] .cc-cell-tools {
     padding: 0 9px;
     background: var(--app-bg-secondary);
     border: 1px solid var(--app-border);
-    border-radius: var(--cc-ctl-radius, 6px);
+    border-radius: var(--cc-radius, 6px);
     color: var(--app-text);
-    font-size: var(--app-fs-md);
+    font-size: var(--app-fs-sm);
     white-space: nowrap;
     box-sizing: border-box;
     cursor: pointer;
@@ -1892,8 +1802,16 @@ html[data-theme="light"] .cc-cell-tools {
     background: var(--app-panel-strong);
     border: 1px solid var(--app-border-strong);
     border-radius: var(--app-radius-sm);
-    box-shadow: 0 12px 34px color-mix(in srgb, #000 22%, transparent);
+    box-shadow: var(--app-shadow-md);
     box-sizing: border-box;
+}
+
+.ui-select.menu-absolute .ui-select-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: var(--z-panel-float);
+    min-width: 224px;
 }
 
 .ui-select-item,
@@ -1904,7 +1822,7 @@ html[data-theme="light"] .cc-cell-tools {
     padding: 0 8px;
     background: transparent;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--cc-radius-sm);
     color: var(--app-text);
     font-size: var(--app-fs-md);
     white-space: nowrap;
@@ -1919,12 +1837,11 @@ html[data-theme="light"] .cc-cell-tools {
 }
 
 .ui-select-item.on {
-    background: color-mix(in srgb, var(--app-accent) 12%, transparent);
+    background: var(--cc-accent-weak);
     color: var(--cc-accent-text);
     font-weight: 600;
 }
 
-/* 音符/短值网格版（12 主音等） */
 .ui-select-menu.ui-grid,
 .cc-page .ui-select .ui-select-menu.ui-grid {
     display: grid;
@@ -1940,14 +1857,28 @@ html[data-theme="light"] .cc-cell-tools {
     padding: 0 2px;
 }
 
-/* 转调步进器里的主音按钮：面板同色徽标（1 = X ▾） */
+.cc-key-stepper {
+    flex: 0 0 auto;
+    width: max-content;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.cc-key-stepper .cc-key-root {
+    flex: 0 0 auto;
+    min-width: 72px;
+}
+
 .cc-key-stepper .cc-key-root .ui-select-btn,
 .cc-page .cc-key-stepper .cc-key-root .ui-select-btn {
-    height: 24px;
-    padding: 0 7px 0 9px;
+    width: auto;
+    min-width: 0;
+    height: 26px;
+    padding: 0 8px;
     background: var(--app-panel-soft);
     border-color: var(--app-border-strong);
-    border-radius: 6px;
+    border-radius: var(--cc-radius-sm);
     color: var(--cc-accent-text);
     font-weight: 600;
 }
@@ -1957,180 +1888,46 @@ html[data-theme="light"] .cc-cell-tools {
     color: var(--app-text-soft);
 }
 
-.cc-key-stepper .cc-key-root .ui-select-btn b {
-    min-width: 14px;
-    text-align: center;
-}
-
-/* 调式：大调/小调常驻分段按钮（原来只在已有转调标记后才冒出 m 复选框，全局调下无从选择） */
-.cc-key-stepper .cc-key-mode button,
-.cc-page .cc-key-stepper .cc-key-mode button {
+.cc-key-stepper .cc-key-mode {
     width: auto;
-    height: var(--cc-ctl-h, 28px);
-    padding: 0 9px;
-    border-radius: 0;
-    font-size: var(--cc-ctl-fs, 12.5px);
-    color: var(--app-text-soft);
-}
-
-.cc-key-stepper .cc-key-mode button:first-child,
-.cc-page .cc-key-stepper .cc-key-mode button:first-child {
-    border-radius: var(--cc-ctl-radius) 0 0 var(--cc-ctl-radius);
-}
-
-.cc-key-stepper .cc-key-mode button:last-child,
-.cc-page .cc-key-stepper .cc-key-mode button:last-child {
-    border-left: 0;
-    border-radius: 0 var(--cc-ctl-radius) var(--cc-ctl-radius) 0;
-}
-
-.cc-key-stepper .cc-key-mode button.on,
-.cc-page .cc-key-stepper .cc-key-mode button.on {
-    background: var(--app-panel-soft);
-    border-color: var(--cc-accent);
-    color: var(--cc-accent-text);
-    font-weight: 600;
-}
-
-.cc-key-stepper > button {
-    width: var(--cc-ctl-h, 28px);
-    height: var(--cc-ctl-h, 28px);
-    background: var(--cc-ctl-bg, var(--app-bg-secondary));
-    border: var(--cc-ctl-border, 1px solid var(--app-border));
-    border-radius: var(--cc-ctl-radius);
+    min-width: 0;
+    height: 26px;
+    padding: 0 10px;
+    font-size: var(--app-fs-sm);
+    background: var(--app-bg-secondary);
+    border: 1px solid var(--app-border);
+    border-radius: var(--cc-radius-sm);
     color: var(--app-text);
-    font-size: var(--app-fs-lg);
+    white-space: nowrap;
     cursor: pointer;
 }
 
-.cc-key-stepper button:hover {
+.cc-key-stepper .cc-key-mode.minor,
+.cc-key-stepper .cc-key-mode:hover {
     border-color: var(--cc-accent);
     color: var(--cc-accent-text);
+}
+
+.cc-key-stepper > button:not(.cc-key-mode) {
+    width: 26px;
+    height: 26px;
+    background: var(--app-bg-secondary);
+    border: 1px solid var(--app-border);
+    border-radius: var(--cc-radius-sm);
+    color: var(--app-text);
+    font-size: var(--app-fs-md);
+    cursor: pointer;
 }
 
 .cc-key-stepper .cc-key-clear {
     color: var(--app-text-soft);
-    font-size: var(--app-fs-md);
 }
 
-/* 谱内转调标记 */
-.cc-keymark {
-    font-size: var(--app-fs-xs);
-    color: var(--cc-accent-text);
-    font-weight: 600;
-    background: var(--app-panel-strong);
-    border: 1px solid var(--cc-accent);
-    border-radius: 3px;
-    padding: 0 4px;
-    line-height: 14px;
-}
-
-/* 工具行：文本/着色/不适用态 */
-.cc-tools-label2 {
-    color: var(--app-text-muted);
-    font-size: var(--app-fs-sm);
-    flex: none;
-}
-
-.cc-tools-lyrics {
-    flex: 1;
-    min-width: 200px;
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: 7px;
-    color: var(--app-text);
-    font-size: var(--app-fs-md);
-    padding: 6px 10px;
-}
-
-.cc-tools-lyrics:focus {
-    outline: none;
-    border-color: var(--cc-accent);
-}
-
-.cc-tint {
-    width: 26px;
-    height: 26px;
-    border-radius: 7px;
-    border: 1.5px solid var(--app-border);
-    cursor: pointer;
-}
-
-/* 着色四色板 = 字面色，镜像 colorConfig.js 的 JS 常量，不跟随主题 token（lint-allow 在值行） */
-.cc-tint.red {
-    background: rgba(240, 138, 132, 0.35); /* lint-allow-color 色板镜像 colorConfig.js */
-}
-
-.cc-tint.blue {
-    background: rgba(61, 139, 255, 0.35); /* lint-allow-color 色板镜像 colorConfig.js */
-}
-
-.cc-tint.green {
-    background: rgba(136, 211, 159, 0.35); /* lint-allow-color 色板镜像 colorConfig.js */
-}
-
-.cc-tint.gold {
-    background: rgba(243, 186, 98, 0.4); /* lint-allow-color 色板镜像 colorConfig.js */
-}
-
-.cc-tint.on {
-    border-color: var(--cc-accent);
-    box-shadow: 0 0 0 2px var(--cc-accent-weak);
-}
-
-.cc-tools-na {
-    color: var(--app-text-soft);
-    font-size: var(--app-fs-md);
-    padding: 8px 2px;
-}
-
-/* 配图槽 */
-.cc-attach-img {
-    max-width: 100%;
-    border-radius: var(--app-radius-xs);
-    display: block;
-}
-
-.cc-attach-add {
-    width: 100%;
-    min-height: 120px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    background: transparent;
-    border: 1.5px dashed var(--app-border-strong);
-    border-radius: var(--app-radius-sm);
-    color: var(--app-text-muted);
-    font-size: var(--app-fs-lg);
-    cursor: pointer;
-    padding: 16px 8px;
-}
-
-.cc-attach-add:hover {
-    border-color: var(--cc-accent);
-    color: var(--cc-accent-text);
-}
-
-.cc-attach-add small {
-    font-size: var(--app-fs-xs);
-    color: var(--app-text-soft);
-}
-
-.cc-attach-tools {
-    display: flex;
-    gap: 6px;
-    margin-top: 8px;
-}
-
-/* 配图编辑弹窗 */
+/* ============ 模态弹窗与对话框 ============ */
 .cc-modal-mask {
     position: fixed;
     inset: 0;
-    background: rgba(6, 10, 16, 0.52);
-    backdrop-filter: blur(7px);
-    -webkit-backdrop-filter: blur(7px);
+    background: color-mix(in srgb, #000 58%, transparent);
     z-index: var(--z-modal-mask);
     display: flex;
     align-items: center;
@@ -2139,12 +1936,12 @@ html[data-theme="light"] .cc-cell-tools {
 
 .cc-modal {
     width: min(460px, calc(100vw - 48px));
-    max-height: calc(100vh - 160px);
+    max-height: calc(100vh - 140px);
     overflow: auto;
     background: var(--app-panel-strong);
     border: 1px solid var(--app-border-strong);
-    border-radius: 16px;
-    box-shadow: 0 28px 80px color-mix(in srgb, #000 40%, transparent), 0 0 0 1px color-mix(in srgb, #fff 3%, transparent) inset;
+    border-radius: var(--app-radius-sm);
+    box-shadow: var(--app-shadow-lg);
     display: flex;
     flex-direction: column;
     animation: ccModalIn 0.16s ease-out;
@@ -2153,9 +1950,8 @@ html[data-theme="light"] .cc-cell-tools {
 @keyframes ccModalIn {
     from {
         opacity: 0;
-        transform: translateY(8px) scale(0.98);
+        transform: translateY(6px) scale(0.985);
     }
-
     to {
         opacity: 1;
         transform: none;
@@ -2165,35 +1961,19 @@ html[data-theme="light"] .cc-cell-tools {
 .cc-modal-head {
     display: flex;
     align-items: center;
-    padding: 16px 18px 12px;
+    padding: 14px 18px 10px;
 }
 
 .cc-modal-title {
-    font-size: 15.5px;
+    font-size: 15px;
     font-weight: 700;
     color: var(--app-text);
-    letter-spacing: 0.2px;
 }
 
-.cc-modal-tabs {
-    display: flex;
-    gap: 4px;
-}
-
-.cc-modal-tabs button {
-    background: transparent;
-    border: 1px solid var(--app-border);
-    border-radius: 7px;
-    color: var(--app-text-muted);
-    font-size: var(--app-fs-md);
-    padding: 4px 12px;
-    cursor: pointer;
-}
-
-.cc-modal-tabs button.on {
-    border-color: var(--cc-accent);
-    color: var(--cc-accent-text);
-    background: var(--cc-accent-weak);
+.cc-modal-sub {
+    color: var(--app-text-soft);
+    font-weight: 400;
+    font-size: var(--app-fs-sm);
 }
 
 .cc-modal-x {
@@ -2203,7 +1983,7 @@ html[data-theme="light"] .cc-cell-tools {
     color: var(--app-text-soft);
     font-size: var(--app-fs-md);
     cursor: pointer;
-    border-radius: 6px;
+    border-radius: var(--cc-radius-sm);
     width: 26px;
     height: 26px;
 }
@@ -2223,241 +2003,24 @@ html[data-theme="light"] .cc-cell-tools {
 .cc-modal-foot {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-end;
+    gap: 8px;
     padding: 0 18px 16px;
 }
 
-.cc-ap-remove {
-    background: transparent;
-    border: none;
-    color: var(--app-text-soft);
-    font-size: var(--app-fs-md);
-    cursor: pointer;
-    border-radius: 7px;
-    padding: 6px 10px;
-}
-
-.cc-ap-remove:hover {
-    color: var(--app-danger);
-    background: color-mix(in srgb, var(--app-danger) 10%, transparent);
-}
-
-/* ===== 工具行控件统一规格（#6 尺寸审计对齐）：高 32 / 字 12.5 / 圆角 8 ===== */
-.cc-tabs-row select,
-.cc-preview-bar select {
-    box-sizing: border-box;
-    height: 32px;
-    padding: 0 8px;
-    font-size: var(--app-fs-md);
-    border-radius: var(--app-radius-xs);
-    border: 1px solid var(--app-border);
-    background: var(--app-bg-secondary);
-    color: var(--app-text);
-}
-
-.cc-tabs-row .button.sm {
-    height: 32px;
-    font-size: var(--app-fs-md);
-    padding: 0 12px;
-}
-
-.cc-tabs-row .cc-iconbtn input[type="checkbox"] {
-    width: 14px;
-    height: 14px;
-    margin: 0;
-    accent-color: var(--cc-accent);
-}
-
-.cc-tabs-row .cc-iconbtn {
-    box-sizing: border-box;
-    height: 32px;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: var(--app-fs-lg);
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: var(--app-radius-xs);
-    padding: 0 9px;
-    cursor: pointer;
-    color: var(--app-text-muted);
-}
-
-.cc-key-stepper > button:not(.cc-key-mode) {
-    width: 30px;
-    height: 28px;
-    font-size: 13.5px;
-}
-.cc-key-stepper .cc-key-root {
-    flex: 0 0 auto;
-}
-
-/* 步进器本体不许被外层 flex 压缩（在 .cc-mmenu-row / .cc-settings-v 里都要完整一行）：
-   width:max-content 让主音触发器永远按内容宽展开，不会被收缩成竖排 */
-.cc-key-stepper {
-    flex: 0 0 auto;
-    width: max-content;
-}
-.cc-key-stepper .cc-key-root {
-    min-width: 72px;
-}
-
-.cc-legend-label small {
-    margin-left: 6px;
-    color: var(--app-text-soft);
-    font-weight: 400;
-    font-size: var(--app-fs-xs);
-}
-
-/* 和弦配图图例：一个和弦一张指法图 */
-.cc-legend {
-    margin-top: 18px;
-}
-
-.cc-legend-title {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    font-size: var(--app-fs-md);
-    font-weight: 700;
-    color: var(--app-text);
-    margin-bottom: 8px;
-}
-
-.cc-legend-title small {
-    font-weight: 400;
-    color: var(--app-text-soft);
-    font-size: var(--app-fs-xs);
-}
-
-.cc-legend-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-.cc-legend-item {
-    width: 118px;
-    border: 1px dashed var(--app-border-strong);
-    border-radius: var(--app-radius-sm);
-    padding: 6px 6px 8px;
-    text-align: center;
-    background: var(--app-panel-soft);
-}
-
-.cc-legend-item.has {
-    border-style: solid;
-    border-color: var(--app-border);
-    background: var(--app-panel);
-}
-
-.cc-legend-label {
-    font-size: 13.5px;
-    font-weight: 700;
-    color: var(--app-text);
-    margin-bottom: 4px;
-}
-
-.cc-legend-img {
-    min-height: 64px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.cc-legend-img svg {
-    max-width: none;
-    height: auto;
-}
-
-.cc-legend-add {
-    font-size: 22px;
-    color: var(--app-text-soft);
-    opacity: 0.6;
-}
-
-.cc-legend-item:not(.has) {
-    cursor: pointer;
-}
-
-.cc-legend-item:not(.has):hover {
-    border-color: var(--cc-accent);
-}
-
-/* 弹层配图按钮 */
-.cc-cp-keytoggle {
-    border: 1px solid rgba(230, 237, 242, 0.2);
-    background: transparent;
-    color: var(--cc-text);
-    border-radius: var(--cc-radius, 6px);
-    padding: 3px 9px;
-    font-size: var(--app-fs-sm);
-    cursor: pointer;
-}
-
-.cc-cp-keytoggle:hover,
-.cc-cp-keytoggle.on {
-    border-color: var(--cc-accent);
-    color: var(--cc-accent-text);
-}
-
-.cc-cp-keyrow {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 2px 2px;
-}
-
-.cc-cp-keyrow .cc-key-stepper .cc-key-root .ui-select-btn {
-    color: var(--cc-accent-text);
-}
-
-.cc-cp-attach {
-    margin-left: auto;
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: 7px;
-    color: var(--app-text-muted);
-    font-size: var(--app-fs-sm);
-    padding: 4px 10px;
-    cursor: pointer;
-}
-
-.cc-cp-attach.has {
-    color: var(--cc-accent-text);
-    border-color: var(--cc-accent);
-}
-
-.cc-cp-attach:disabled {
-    opacity: 0.4;
-    cursor: default;
-}
-
-.cc-modal-sub {
-    color: var(--app-text-soft);
-    font-weight: 400;
-    font-size: var(--app-fs-sm);
-}
-
-/* 应用内对话框（替代原生 prompt/confirm/alert） */
 .cc-dialog {
-    width: min(400px, calc(100vw - 48px));
-}
-
-.cc-dialog .cc-modal-foot {
-    gap: 10px;
-    justify-content: flex-end;
+    width: min(408px, calc(100vw - 48px));
 }
 
 .cc-dialog-input {
     width: 100%;
-    box-sizing: border-box; /* width:100% + padding/border 下 content-box 会横向溢出弹窗（出横向滚动条） */
-    background: var(--app-panel-soft, var(--app-sheen));
+    box-sizing: border-box;
+    background: var(--app-input-bg);
     border: 1px solid var(--app-border-strong);
-    border-radius: 9px;
+    border-radius: var(--cc-radius);
     color: var(--app-text);
-    font-size: var(--app-fs-lg);
-    padding: 9px 11px;
+    font-size: var(--app-fs-md);
+    padding: 8px 11px;
     outline: none;
 }
 
@@ -2469,322 +2032,87 @@ html[data-theme="light"] .cc-cell-tools {
     color: var(--app-text-soft);
 }
 
+.cc-dialog-area {
+    width: 100%;
+    resize: vertical;
+    font-family: inherit;
+    font-size: var(--app-fs-md);
+    line-height: 1.5;
+}
+
 .cc-dialog-text {
     color: var(--app-text);
-    font-size: 13.5px;
+    font-size: var(--app-fs-md);
     line-height: 1.65;
     white-space: pre-wrap;
 }
 
-.cc-ae-degrees {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 5px;
-}
-
-.cc-ae-deg {
+.cc-dialog-choices {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 1px;
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: var(--app-radius-xs);
-    color: var(--app-text);
-    font-size: 16px;
-    padding: 7px 0 5px;
-    cursor: pointer;
-}
-
-.cc-ae-deg small {
-    font-size: 9px;
-    color: var(--app-text-soft);
-}
-
-.cc-ae-deg.on {
-    border-color: var(--cc-accent);
-    color: var(--cc-accent-text);
-    background: var(--cc-accent-weak);
-}
-
-.cc-ae-quals {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-}
-
-.cc-ae-quals button {
-    min-width: 40px;
-    background: var(--app-bg-secondary);
-    border: 1px solid var(--app-border);
-    border-radius: 7px;
-    color: var(--app-text);
-    font-size: var(--app-fs-md);
-    padding: 5px 8px;
-    cursor: pointer;
-}
-
-.cc-ae-quals button.on {
-    border-color: var(--cc-accent);
-    color: var(--cc-accent-text);
-}
-
-.cc-ae-preview {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    padding: 10px;
-    background: var(--app-bg-secondary);
-    border-radius: var(--app-radius-sm);
-}
-
-.cc-ae-preview svg {
-    max-width: 100%;
-    height: auto;
-}
-
-.cc-ae-cap {
-    font-size: var(--app-fs-md);
-    font-weight: 600;
-    color: var(--cc-accent-text);
-}
-
-.cc-ae-clips {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 8px;
-    max-height: 300px;
-    overflow: auto;
 }
 
-.cc-ae-clip {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    background: var(--app-bg-secondary);
-    border: 1.5px solid var(--app-border);
-    border-radius: var(--app-radius-sm);
-    color: var(--app-text-muted);
-    font-size: var(--app-fs-sm);
-    padding: 8px 6px;
-    cursor: pointer;
-}
-
-.cc-ae-clip svg {
-    max-width: 100%;
-    height: auto;
-}
-
-.cc-ae-clip.on {
-    border-color: var(--cc-accent);
-}
-
-.cc-ae-clip.on span {
-    color: var(--cc-accent-text);
-    font-weight: 600;
-}
-
-/* 配图槽视图 */
-.cc-attach-slot .cc-attach-view {
-    cursor: pointer;
-}
-
-.cc-attach-slot .cc-attach-view svg {
-    max-width: 100%;
-    height: auto;
-    display: block;
-}
-
-/* 配图编辑会话浮条 */
-.attach-bar {
-    position: fixed;
-    top: 54px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: var(--z-overlay);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: var(--app-panel-strong);
-    border: 1px solid var(--app-accent);
-    border-radius: var(--app-radius-pill);
-    padding: 6px 8px 6px 16px;
-    box-shadow: 0 8px 26px color-mix(in srgb, #000 30%, transparent);
-}
-
-.attach-bar-label {
-    font-size: var(--app-fs-md);
-    font-weight: 600;
-    color: var(--app-accent-text);
-}
-
-/* 配图选择卡片 */
-.cc-ap-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-}
-
-.cc-ap-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+.cc-dialog-choices .button {
     justify-content: center;
-    gap: 7px;
-    padding: 26px 14px 22px;
-    background: var(--app-bg-secondary);
-    border: 1.5px solid var(--app-border);
-    border-radius: var(--app-radius-md);
-    cursor: pointer;
-    transition: border-color 0.14s, transform 0.14s, box-shadow 0.14s;
+    height: 32px;
 }
 
-.cc-ap-item:hover {
-    border-color: var(--cc-accent);
-    transform: translateY(-2px);
-    box-shadow: 0 10px 26px color-mix(in srgb, #000 22%, transparent);
-}
-
-.cc-ap-icon {
-    font-size: 30px;
-    line-height: 1;
-}
-
-.cc-ap-item b {
-    font-size: 14.5px;
+/* ============ 曲目列表页容器（#/chords） ============ */
+.cc-songs-page-title {
+    font-size: 15px;
+    font-weight: 700;
     color: var(--app-text);
 }
 
-.cc-ap-item small {
-    font-size: var(--app-fs-xs);
-    color: var(--app-text-soft);
-    text-align: center;
-    line-height: 1.5;
-}
-
-.cc-ap-item:hover b {
-    color: var(--cc-accent-text);
-}
-
-@media (max-width: 480px) {
-    .cc-ap-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-/* 查看态「编辑」入口：强调按钮（不可能错过） */
-.button.sm.edit-enter {
-    background: var(--cc-accent);
-    border-color: var(--cc-accent);
-    color: #fff;
-    font-weight: 600;
-    padding: 6px 16px;
-    font-size: 13.5px;
-}
-
-.button.sm.edit-enter:hover {
-    filter: brightness(1.1);
-    color: #fff;
-}
-
-html[data-theme="light"] .button.sm.edit-enter {
-    color: #fff;
-}
-
-/* 段落标记（8pu 式）：小节头顶蓝色标签 + 下挂横线 */
-/* 段落标记：小节开头的文字（8pu 式），双击删除（悬停划线提示） */
-.cc-sectionmark {
-    color: var(--cc-accent-text);
-    font-size: 16px;
-    font-weight: 700;
-    cursor: pointer;
-    user-select: none;
-    line-height: 18px;
-    white-space: nowrap;
-}
-
-.cc-sectionmark:hover {
-    text-decoration: line-through;
-}
-
-/* 小节级角标统一排在本小节开头左上：结尾 / 段落 / 转调依次排列，互不遮挡 */
-.cc-cell-tags {
-    position: absolute;
-    top: -14px;
-    left: 1px;
-    display: flex;
-    align-items: flex-end;
-    gap: 5px;
-    z-index: 4;
-    white-space: nowrap;
-}
-
-/* 段落/结尾/转调角标：有图行时放文档流（图行与拍格之间的标记带，不再绝对定位悬在格顶——
-   与拍格/反复线重叠实测踩雷）。整行每格都渲染这条带（空也占位），拍格横向对齐不破 */
-.cc-cell-tags.in-flow {
-    position: static;
-    height: 20px;
-    margin: 0 0 2px 1px;
-    align-items: flex-end;
-}
-
-/* 标记带存在时：左/右小节竖线、反复双点、×N 的基准整体下移带宽(20+2)px（v179 的 :has(.pad) 偏移之上） */
-.cc-cell:has(.cc-cell-tags.in-flow)::before,
-.cc-cell:has(.cc-cell-tags.in-flow)::after { top: calc(var(--cc-fig-h) + 22px); }
-.cc-cell:has(.cc-cell-tags.in-flow) .cc-bardots { top: calc(var(--cc-fig-h) + 59px); }
-.cc-cell:has(.cc-cell-tags.in-flow) .cc-repeat-times { top: calc(var(--cc-fig-h) + 34px); }
-
-/* 预览子栏（预览页签内容区的工具条：记谱形式/升降号/分享导出，不占工具栏） */
-.cc-preview-bar {
-    max-width: 1560px;
+.cc-songs-page-box {
+    max-width: 880px;
     width: 100%;
-    box-sizing: border-box;
     margin: 0 auto;
-    padding: 12px 16px 0;
-    display: flex;
-    align-items: center;
-    gap: 10px;
 }
 
-.cc-preview-bar .button {
-    white-space: nowrap;
-}
-
-.cc-preview-tabs {
-    display: flex;
-    gap: 4px;
-}
-
-/* 记谱形式切换（数字/罗马/音名）：比页签紧凑，与左侧页签留分隔 */
-.cc-display-seg {
-    margin-left: 10px;
-    padding-left: 12px;
-    border-left: 1px solid var(--app-border-strong);
-}
-
-.cc-display-seg button {
-    padding: 6px 12px;
-    font-size: var(--app-fs-md);
-    border-radius: 7px;
-}
-
-.cc-preview-tabs button {
-    background: var(--app-bg-secondary);
+.cc-songs-page-box-inner {
+    background: var(--app-panel);
     border: 1px solid var(--app-border);
-    border-radius: var(--app-radius-xs);
-    color: var(--app-text-muted);
-    font-size: var(--app-fs-md);
-    padding: 6px 16px;
-    cursor: pointer;
-    white-space: nowrap;
+    border-radius: var(--app-radius-sm);
+    padding: 14px 16px 16px;
 }
 
-.cc-preview-tabs button.on {
-    border-color: var(--cc-accent);
-    color: var(--cc-accent-text);
-    background: var(--cc-accent-weak);
-    font-weight: 600;
+.cc-songs-page-box .cc-songs-list {
+    max-height: calc(100vh - 300px);
 }
 
+/* ============ 杂项：版本水印 / 指法图连线 hover ============ */
+.figbe-board .connection:hover {
+    stroke-width: 5px !important; /* lint-allow-important 对抗 SVG/JS 内联样式（CSS 赢内联的唯一手段） */
+    filter: brightness(1.3);
+}
+
+.cc-build-ver {
+    position: fixed;
+    left: 12px;
+    bottom: 10px;
+    z-index: var(--z-build-ver);
+    font-size: var(--app-fs-2xs);
+    color: var(--app-text-soft);
+    opacity: 0.55;
+    pointer-events: none;
+}
+
+/* ============ 全局窄屏适配（原位于 chords.css，保留避免回归） ============ */
+@media (max-width: 640px) {
+    .menu-download-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 6px; }
+    .menu-download-row .menu-checkbox { padding: 2px 3px; border-radius: 6px; background: color-mix(in srgb, #fff 4%, transparent); gap: 3px; white-space: nowrap; justify-content: flex-start; }
+    .menu-download-row .menu-checkbox input { width: 12px; height: 12px; margin: 0; flex: none; }
+    .fretboard-stage svg { max-width: 100%; height: auto; }
+    .fretboard-stage .fwt { flex: 0 0 auto; }
+    .menu { padding: 12px 0; }
+    .cc-copybar { flex-wrap: wrap; gap: 4px 8px; padding: 6px 10px; font-size: var(--app-fs-sm); }
+    .cc-copybar-state { white-space: normal; line-height: 1.5; }
+    .app-main { padding: 2px !important; } /* lint-allow-important 断点承载层（实证：删后移动端布局变化，勿动） */
+    .cc-beat .csign, .cc-beat .cc-glyph { zoom: 0.78; }
+}
+
+@media (min-width: 641px) and (max-width: 800px) {
+    .cc-beat .csign, .cc-beat .cc-glyph { zoom: 0.88; }
+}

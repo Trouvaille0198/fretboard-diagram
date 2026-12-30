@@ -58,6 +58,24 @@
     --cc-accent-weak: color-mix(in srgb, var(--app-accent) 13%, transparent);
     --cc-text: #dfe7ee; /* 和弦谱谱面墨色（历史上是 var 活回退，v225 起正式定义） */
     --cc-accent-text: var(--app-accent-text);
+    /* 和弦谱谱纸与刻版语义 token（深色默认；浅色在 light 块覆写，页面与导出共用） */
+    --cc-sheet-bg: #0c141b;
+    --cc-staff-bg: rgba(255, 255, 255, 0.025);
+    --cc-staff-line: rgba(180, 218, 232, 0.16);
+    --cc-beat-sep: rgba(180, 218, 232, 0.08);
+    --cc-beat-dot: rgba(232, 239, 244, 0.22);
+    --cc-bar-ink: rgba(232, 239, 244, 0.72);
+    --cc-rehearsal-bg: color-mix(in srgb, var(--app-accent) 13%, transparent);
+    --cc-rehearsal-border: color-mix(in srgb, var(--app-accent) 44%, transparent);
+    --cc-key-bg: rgba(136, 211, 159, 0.12);
+    --cc-key-ink: #88d39f;
+    --cc-fig-line: rgba(226, 236, 244, 0.56);
+    --cc-fig-fret: rgba(226, 236, 244, 0.24);
+    --cc-fig-dot: #edf2f7;
+    --cc-fig-ink: #0c131a;
+    --cc-fig-link: rgba(243, 186, 98, 0.90);
+    --cc-fig-bend: #f3ba62;
+    --cc-fig-fretnum: rgba(226, 236, 244, 0.62);
 
     /* z-index 分层表（同值即同层，互叠靠 DOM 顺序；调层级只改这里）
        段位约定：十位=页内浮层 | 百位=菜单/吸顶 | 千位=chrome·遮罩 | 万位=模态顶层 */
@@ -121,6 +139,27 @@ html[data-theme="light"] {
     --app-shadow-md: 0 14px 32px rgba(53, 84, 115, 0.14), 0 0 0 1px rgba(60, 88, 116, 0.08);
     /* 强调色文字：深色主题的 #ffe1ac 在白底上几乎看不见（顶栏当前页签就中招），亮色改用深金 */
     --app-accent-text: #8a5a12;
+    --cc-text: #162736;
+    --cc-accent: #b4690e;
+    --cc-accent-weak: color-mix(in srgb, #b4690e 11%, transparent);
+    --cc-accent-text: #8a520c;
+    --cc-sheet-bg: #ffffff;
+    --cc-staff-bg: rgba(22, 39, 54, 0.025);
+    --cc-staff-line: rgba(30, 58, 86, 0.20);
+    --cc-beat-sep: rgba(30, 58, 86, 0.10);
+    --cc-beat-dot: rgba(22, 39, 54, 0.22);
+    --cc-bar-ink: #243647;
+    --cc-rehearsal-bg: color-mix(in srgb, #b4690e 10%, transparent);
+    --cc-rehearsal-border: color-mix(in srgb, #b4690e 42%, transparent);
+    --cc-key-bg: rgba(15, 118, 110, 0.10);
+    --cc-key-ink: #0f766e;
+    --cc-fig-line: #475569;
+    --cc-fig-fret: #cbd5e1;
+    --cc-fig-dot: #1e293b;
+    --cc-fig-ink: #ffffff;
+    --cc-fig-link: #b45309;
+    --cc-fig-bend: #b45309;
+    --cc-fig-fretnum: #64748b;
     --background-color: #edf3f9;
     --text-color: #304454;
     color-scheme: light;
