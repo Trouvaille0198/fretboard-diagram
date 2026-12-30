@@ -1,22 +1,25 @@
 import React, { useEffect, useRef, useMemo, useCallback, useState } from 'react';
 import { CONSTS } from './constants';
 import { updateNote, inlineCSS, noteToSolfege, calculateConnectionColor, getColorName } from './utils';
-import { initColorCSSVariables, CANVAS_COLORS } from './colorConfig';
+import { initColorCSSVariables } from './colorConfig';
 import { useFretboardState } from './hooks/useFretboardState';
 import { useConnectionState } from './hooks/useConnectionState';
 import { useHistory } from './hooks/useHistory';
 import { useNoteEditing } from './hooks/useNoteEditing';
+import { useBrushPaint } from './hooks/useBrushPaint';
+import { useDynamicExport } from './hooks/useDynamicExport';
 import { computeNoteIndex, computeNoteName, generateNotes, generateMarkers, generateFretPath, generateStringPath, getNotePosition } from './utils/fretboardCalculations';
 import { detectDropdownDirection, openConnectionToolbar, handleConnectionClick, updateConnectionColors, nextConnectionColor } from './utils/connectionUtils';
 import { selectColor, cycleLevel1Color, cycleLevel2Color, toggleVisibility, toggleEnharmonic, reset, saveSVG, setFretWindow, replaceAllTintNotes } from './utils/fretboardActions';
-import { generateTintVariants, getLevel1FillColor, getLevel2Color, tintAt, tintPosition, resolveNoteVisualStyle } from './colorConfig';
+import { generateTintVariants, getLevel1FillColor, getLevel2Color, tintAt, tintPosition } from './colorConfig';
 import { createNoteClickHandler, createNoteContextMenuHandler, createDeleteNoteHandler, createFinishEditingHandler, createNoteMouseDownHandler, createConnectionDragEndHandler } from './handlers/noteHandlers';
 import { createSvgClickHandler, createSvgContextMenuHandler, createSvgMouseMoveHandler, createSvgMouseDownHandler, createSvgWheelHandler, createEditableKeyDownHandler, createEditableClickHandler } from './handlers/svgHandlers';
 import { createKeyboardHandler } from './handlers/keyboardHandlers';
 import { useBendTool } from './hooks/useBendTool';
 import { FretboardMenu } from './components/FretboardMenu';
 import { FretboardDock } from './components/FretboardDock';
-import { TransitionFx, ScoreBoard, boardGeometry, renderBoardImage, buildNotes } from './components/ScorePieces';
+import { DynamicFramesStrip } from './components/DynamicFramesStrip';
+import { TransitionFx, boardGeometry } from './components/ScorePieces';
 import { DynamicToolbar } from './components/DynamicToolbar';
 import { useDynamicMode } from './hooks/useDynamicMode';
 import { TECHNIQUES, loadClips, deleteClip, renameClip } from './utils/clipModel';
@@ -25,12 +28,10 @@ import { copyStitchImage } from './utils/stitchExport';
 import { StitchDock } from './components/StitchDock';
 import { authUser } from './utils/authModel';
 import { pullAll } from './utils/syncEngine';
-import { exportGifAnimation, exportWebmAnimation } from './utils/animatedExport';
 import { Toast } from './components/Toast';
 import { createPortal } from 'react-dom';
 import { expandTimeline, stateClock, END_PAUSE_MS, accumulateStates, chainLinksOf } from './utils/timeline';
-import { stageWindowOf, cropBoxOfNotes } from './utils/animStage';
-import { buildActionOverlay } from './utils/staticSummary';
+import { stageWindowOf } from './utils/animStage';
 import { FretboardSVG } from './components/FretboardSVG';
 import { FretWindowThumb } from './components/FretWindowThumb';
 import { useLanguage, getT, fmt, zh } from './i18n';
@@ -137,7 +138,6 @@ function Fretboard({ mode = 'normal' }) {
       return { holdMs: 300, transMs: 200, fps: 30, width: 720 };
     }
   });
-  const [exporting, setExporting] = useState(null); // 'gif' | 'webm' | null
   const animSettingsRef = useRef(animSettings);
   animSettingsRef.current = animSettings;
 
@@ -464,9 +464,7 @@ function Fretboard({ mode = 'normal' }) {
   const toolbarRef = useRef(null);
   const buttonClickRef = useRef({ preset: false, reverseCurvature: false, grayed: false });
   const prevNoteColorsRef = useRef({});
-  const brushPaintStateRef = useRef({ armed: false, dragged: false, lastPaintedNoteId: null });
   const connectionDragActiveRef = useRef(false);
-  const suppressBrushClickRef = useRef(false);
 
   // 预览态查看帧（点缩略图）：静态展示
   const [previewFrame, setPreviewFrame] = useState(null);
@@ -659,130 +657,23 @@ function Fretboard({ mode = 'normal' }) {
     }
   }, [toolbarDropdown, toolbarDropdownDirection, setToolbarDropdownDirection]);
 
-  useEffect(() => {
-    const stopBrushPaint = () => {
-      const wasBatching = brushPaintStateRef.current.armed;
-      brushPaintStateRef.current.armed = false;
-      brushPaintStateRef.current.lastPaintedNoteId = null;
-
-      if (wasBatching) {
-        endBatch();
-      }
-    };
-
-    window.addEventListener('pointerup', stopBrushPaint);
-    window.addEventListener('pointercancel', stopBrushPaint);
-    window.addEventListener('blur', stopBrushPaint);
-
-    return () => {
-      window.removeEventListener('pointerup', stopBrushPaint);
-      window.removeEventListener('pointercancel', stopBrushPaint);
-      window.removeEventListener('blur', stopBrushPaint);
-    };
-  }, [endBatch]);
-
-  const colorsMatch = useCallback((left, right) => {
-    if (left === right) return true;
-    if (!left || !right) return false;
-    if (typeof left === 'object' && typeof right === 'object') {
-      return left.name === right.name && left.custom === right.custom;
-    }
-    return false;
-  }, []);
-
-  const startBrushPaint = useCallback((pointerType) => {
-    // 触屏不启用拖染：避免和页面滚动手势抢事件（点按着色仍可用）
-    if (pointerType === 'touch') {
-      brushPaintStateRef.current.armed = false;
-      brushPaintStateRef.current.dragged = false;
-      brushPaintStateRef.current.lastPaintedNoteId = null;
-      return;
-    }
-    if (selectedColorLevel === null || selectedColor === null) {
-      brushPaintStateRef.current.armed = false;
-      brushPaintStateRef.current.dragged = false;
-      brushPaintStateRef.current.lastPaintedNoteId = null;
-      return;
-    }
-
-    // 连线模式不再整体拒绝：音符上的按下不武装（拖连线领地），空白处按下可拖染
-    brushPaintStateRef.current.armed = true;
-    brushPaintStateRef.current.dragged = false;
-    brushPaintStateRef.current.lastPaintedNoteId = null;
-    beginBatch();
-  }, [selectedColorLevel, selectedColor, beginBatch]);
-
-  const shouldBrushPaint = useCallback((event) => {
-    if (connectionMode && connectionPresetId === 'bend') return false;
-    return brushPaintStateRef.current.armed && (event.buttons & 1) === 1 && selectedColorLevel !== null && selectedColor !== null;
-  }, [selectedColorLevel, selectedColor, connectionMode, connectionPresetId]);
-
-  const markBrushDragging = useCallback(() => {
-    brushPaintStateRef.current.dragged = true;
-  }, []);
-
-  const applyBrushPaintToNote = useCallback((noteId) => {
-    if (selectedColorLevel === null || !selectedColor || brushPaintStateRef.current.lastPaintedNoteId === noteId) {
-      return;
-    }
-
-    const noteElement = document.getElementById(noteId);
-    if (!noteElement) {
-      return;
-    }
-
-    const noteData = dataRef.current[noteId] || { type: 'note', color: 'white', visibility };
-    const currentColor = noteData.color || 'white';
-    const currentColor2 = noteData.color2 || null;
-    const currentVisibility = noteData.visibility || visibility;
-    let nextUpdate;
-
-    if (selectedColorLevel === 1) {
-      const selectedIsSingleOnly = getColorName(selectedColor) === 'trans';
-      const currentHasSingleOnlyColor = getColorName(currentColor) === 'trans' || getColorName(currentColor2) === 'trans';
-
-      if (colorsMatch(currentColor, selectedColor) && currentColor2 === null && currentVisibility === 'visible') {
-        nextUpdate = { visibility: 'visible' };
-      } else if (selectedIsSingleOnly || currentHasSingleOnlyColor) {
-        nextUpdate = { color: selectedColor, color2: null, visibility: 'visible' };
-      } else {
-        nextUpdate = { color: selectedColor, color2: null, visibility: 'visible' };
-      }
-    } else {
-      nextUpdate = { color2: selectedColor, visibility: 'visible' };
-    }
-
-    const nextColor = 'color' in nextUpdate ? nextUpdate.color : currentColor;
-    const nextColor2 = 'color2' in nextUpdate ? nextUpdate.color2 : currentColor2;
-    const nextVisibility = nextUpdate.visibility || currentVisibility;
-
-    if (colorsMatch(currentColor, nextColor) && colorsMatch(currentColor2, nextColor2) && currentVisibility === nextVisibility) {
-      brushPaintStateRef.current.lastPaintedNoteId = noteId;
-      return;
-    }
-
-    brushPaintStateRef.current.lastPaintedNoteId = noteId;
-    suppressBrushClickRef.current = true;
-
-    setData(prevData => {
-      const newData = { ...prevData };
-      if (!(noteId in newData)) {
-        newData[noteId] = {};
-      }
-      newData[noteId] = { ...newData[noteId], ...nextUpdate };
-      dataRef.current = newData;
-      return newData;
-    });
-  }, [selectedColorLevel, selectedColor, visibility, colorsMatch, setData, dataRef]);
-
-  const consumePendingBrushClick = useCallback(() => {
-    if (!suppressBrushClickRef.current) {
-      return false;
-    }
-
-    suppressBrushClickRef.current = false;
-    return true;
-  }, []);
+  const {
+    startBrushPaint,
+    shouldBrushPaint,
+    markBrushDragging,
+    applyBrushPaintToNote,
+    consumePendingBrushClick,
+  } = useBrushPaint({
+    selectedColorLevel,
+    selectedColor,
+    visibility,
+    connectionMode,
+    connectionPresetId,
+    dataRef,
+    setData,
+    beginBatch,
+    endBatch,
+  });
 
   // 全局点击事件
   useEffect(() => {
@@ -1435,227 +1326,23 @@ function Fretboard({ mode = 'normal' }) {
     return () => clearTimeout(timer);
   }, [playingIdx, playSteps]);
 
-  // 生成导出 blob（GIF/WebM）——下载与 Ctrl+C 复制共用；沿用普通模式的展示设置（品数/音名/水平垂直截断）
-  // opts.cumulative：累积式（激活过的音不熄灭，Ctrl+Shift+C 样式）
-  const buildExportBlob = useCallback(async (format, opts = {}) => {
-    const frames = framesRef.current;
-    const specs = transitionsRef.current;
-    const preCheck = expandTimeline(frames, specs, 300, 200);
-    if (preCheck.states.length < 2 && !(preCheck.fx || []).length) throw new Error(getT().fretboard.needTwoFrames);
-    const settings = animSettingsRef.current;
-    const tl = expandTimeline(frames, specs, Number(settings.holdMs) > 0 ? Number(settings.holdMs) : 300, Number(settings.transMs) > 0 ? Number(settings.transMs) : 200, { leadBlank: !!settings.leadBlank });
-    // 统一舞台（与预览播放同源）：联合品窗 + 统一裁剪框，GIF/WebM/SMIL/预览四者同视野
-    const stage = stageWindowOf(frames, tl.states, { horizontalCrop, verticalCrop, includeMarkers });
-    const exStates = opts.cumulative ? accumulateStates(stage.windowed) : stage.windowed;
-    const { specs: exSpecs, fx: exFx, frameOf: exFrameOf, sub: exSub } = tl;
-    const viewBox = stage.cropBox
-      ? `${stage.cropBox.x} ${stage.cropBox.y} ${stage.cropBox.w} ${stage.cropBox.h}`
-      : `${stage.full.x} ${stage.full.y} ${stage.full.w} ${stage.full.h}`;
-    const displayOpts = { includeMarkers, showNotes, horizontalCrop, verticalCrop, cropBox: stage.cropBox };
-    const encOpts = {
-      holdMs: Number(settings.holdMs) > 0 ? Number(settings.holdMs) : 300,
-      transMs: Number(settings.transMs) > 0 ? Number(settings.transMs) : 200,
-      fps: Number(settings.fps) > 0 ? Number(settings.fps) : 30,
-      width: Number(settings.width) || 720,
-      background: getComputedStyle(document.documentElement).getPropertyValue('--background-color').trim() || CANVAS_COLORS.bgFallback,
-      labelColor: getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() || CANVAS_COLORS.textFallback,
-      noteStyle: resolveNoteVisualStyle() || undefined
-    };
-    if (format === 'mp4') {
-      const outMp4 = await buildExportBlob('webm-mp4');
-      return outMp4;
-    }
-    if (format === 'svganim') {
-      // 动画 SVG（SMIL）：矢量自包含动图——无限清晰、体积极小；与播放器同源时钟/同视野
-      // 只要 buildAnimatedSvg 内对联合板面的一次矢量渲染，不需要逐状态光栅帧
-      const { buildAnimatedSvg } = await import('./utils/animatedSvg');
-      const svgStr = await buildAnimatedSvg({
-        states: exStates, fx: exFx || [], frameOf: exFrameOf, sub: exSub,
-        labelColor: encOpts.labelColor,
-        noteStyle: encOpts.noteStyle,
-        holdMs: encOpts.holdMs, transMs: encOpts.transMs,
-        renderSvg: async (state) => renderBoardImage(state, Number(settings.width) || 720, { ...displayOpts, svgOnly: true }),
-      });
-      return new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-    }
-    // GIF/WebM 才需要逐状态光栅帧（每帧一次离屏渲染；svganim 跳过——Ctrl+C 导出慢的元凶）
-    const boardImages = [];
-    for (const frame of exStates) {
-        boardImages.push(await renderBoardImage(frame, Number(settings.width) || 720, displayOpts));
-    }
-    const out = format === 'gif'
-      ? await exportGifAnimation({ states: exStates, specs: exSpecs, boardImages, viewBox, opts: { ...encOpts, fx: exFx || [], frameOf: exFrameOf, sub: exSub }, onProgress: opts.onProgress })
-      : await exportWebmAnimation({ states: exStates, specs: exSpecs, boardImages, viewBox, opts: { ...encOpts, fx: exFx || [], frameOf: exFrameOf, sub: exSub, preferMp4: format === 'webm-mp4' }, onProgress: opts.onProgress });
-    return out;
-  }, [includeMarkers, showNotes, horizontalCrop, verticalCrop]);
-
-  // 导出动图素材（下载）
-  const exportClip = useCallback(async (format) => {
-    try {
-      setExporting(format);
-      let blob;
-      if (format === 'json') {
-        // 数据导出：完整动图数据（帧/过渡/前置划弦/节奏设置）——排障与导入分析用
-        const settings = animSettingsRef.current;
-        blob = new Blob([JSON.stringify({
-          format: 'fretboard-clip-data',
-          version: 1,
-          clip: { id: dynamic.sessionClip?.id, name: dynamic.sessionClip?.name, frames: framesRef.current, transitions: transitionsRef.current },
-          animSettings: { holdMs: settings.holdMs, transMs: settings.transMs, fps: settings.fps, width: settings.width },
-          exportedAt: new Date().toISOString(),
-        }, null, 2)], { type: 'application/json;charset=utf-8' });
-      } else {
-        let lastPct = -1;
-        // 累积式（"迹"开关）与预览/Ctrl+C 同权：开着 = 导出"激活过的音不熄灭"样式
-        blob = await buildExportBlob(format, {
-          cumulative: cumulativeView,
-          onProgress: (i, n) => {
-            const pct = Math.floor(i / n * 100);
-            if (pct >= lastPct + 10 || i === n) { lastPct = pct; showToast(fmt(getT().fretboard.encoding, { i, n }), 'info'); }
-          }
-        });
-      }
-      const ext = format === 'svganim' ? 'svg' : (format === 'webm-mp4' ? 'mp4' : format);
-      const name = `fretboard-${Date.now()}.${ext}`;
-      // 直接走浏览器下载，不弹目录选择（Downloads 目录）
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-      showToast(fmt(getT().fretboard.exportedSize, { ext: ext.toUpperCase(), kb: (blob.size / 1024).toFixed(0) }), 'success');
-    } catch (error) {
-      console.error('导出失败:', error);
-      showToast(fmt(getT().fretboard.exportFail, { msg: error.message }), 'error');
-    } finally {
-      setExporting(null);
-    }
-  }, [showToast, buildExportBlob, cumulativeView]);
-
-  // 动画 SVG 落盘共用（Ctrl+C / Ctrl+Shift+C）：直接下载
-  const saveSvgBlobToDisk = useCallback(async (buildFn) => {
-    const tf0 = getT().fretboard;
-    try {
-      showToast(tf0.generatingSvg, 'info');
-      setExporting('svganim');
-      const svgBlob = await buildFn();
-      const name = `fretboard-${Date.now()}.svg`;
-      const url = URL.createObjectURL(svgBlob);
-      const a = document.createElement('a'); a.href = url; a.download = name;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-      showToast(fmt(tf0.downloadedSvg, { kb: (svgBlob.size / 1024).toFixed(0) }), 'success');
-    } catch (error) {
-      showToast(fmt(tf0.saveFail, { msg: error.message }), 'error');
-    } finally {
-      setExporting(null);
-    }
-  }, [showToast]);
-
-  // Ctrl+C（动态模式）：纯保存 SVG 到磁盘，不碰剪贴板——发送/分享用 ⚡分享按钮更直接。
-  // 样式跟随「迹」开关：累积预览开着=导出累积式（激活过的音不熄灭），关着=普通式
-  const copyGifToClipboard = useCallback(async () => {
-    await saveSvgBlobToDisk(() => buildExportBlob('svganim', { cumulative: cumulativeView }));
-  }, [saveSvgBlobToDisk, buildExportBlob, cumulativeView]);
-
-  // Ctrl+Shift+C（动态模式）：复制「整图所有点都在」的一张静态快照（PNG）到剪贴板。
-  // 累积态终帧 = 并集板面：出现过的音全部点亮，各保留最后一次点亮的形——
-  // 色档深浅即加入时间线（浅早深晚），静态图里动画的趋势依然可读。
-  // 剪贴板只收 image/png（浏览器限制）；非安全上下文（http://IP）无剪贴板 API 时回落下载 PNG
-  const copyUnionSnapshot = useCallback(async () => {
-    const tf0 = getT().fretboard;
-    try {
-      setExporting('png');
-      const frames = framesRef.current;
-      if (!frames.length) throw new Error(tf0.clipEmpty);
-      const specs = transitionsRef.current;
-      const settings = animSettingsRef.current;
-      const tl = expandTimeline(frames, specs, Number(settings.holdMs) > 0 ? Number(settings.holdMs) : 300, Number(settings.transMs) > 0 ? Number(settings.transMs) : 200, { leadBlank: !!settings.leadBlank });
-      const acc = accumulateStates(tl.states);
-      let union = acc[acc.length - 1];
-      if (!union) throw new Error(tf0.clipEmpty);
-      // 品窗：跨全部帧的联合窗口（与动图导出同款规则）
-      let wStart = Infinity, wEnd = -Infinity;
-      frames.forEach(f => {
-        wStart = Math.min(wStart, f.startFret);
-        wEnd = Math.max(wEnd, f.endFret);
-      });
-      if (wEnd - wStart > 16) wEnd = wStart + 16;
-      union = { ...union, startFret: wStart, endFret: wEnd };
-      // 截断框：对并集板面算一次（全部出现过的音都在，天然覆盖动画全程范围；与导出同式）
-      const geo = boardGeometry(wStart, wEnd);
-      const fullVB = { x: geo.svgViewBoxX, y: geo.svgViewBoxY, w: geo.svgViewBoxWidth, h: geo.svgViewBoxHeight };
-      const cropBox = cropBoxOfNotes([union], fullVB, { horizontalCrop, verticalCrop, includeMarkers });
-      // 末帧仍在响的音（其余在并集里亮着的=离场音，快照里降透明区分"还在响 vs 已离开"）
-      const lastState = tl.states[tl.states.length - 1];
-      const finalActiveIds = new Set(Object.entries(lastState?.data || {}).filter(([, n]) => n && (n.visibility === 'visible' || n.visibility === 'selected')).map(([id]) => id));
-      // 板面 SVG（离屏渲染，svgOnly 拿字符串再叠层）
-      let boardSvg = await renderBoardImage(union, Number(settings.width) || 720, { includeMarkers, showNotes, horizontalCrop, verticalCrop, cropBox, svgOnly: true });
-      const doc = new DOMParser().parseFromString(boardSvg, 'image/svg+xml');
-      doc.querySelectorAll('g.note').forEach(g => {
-        const cls = g.getAttribute('class') || '';
-        if (!/(^|\s)(visible|selected)(\s|$)/.test(cls)) return; // 暗圆网格不动（本就不显眼）
-        if (finalActiveIds.has(g.id)) return;
-        g.setAttribute('style', `${g.getAttribute('style') || ''};opacity:0.4`);
-      });
-      // 动作 glyph 层：每类动作的静态图形语言（sl/rt/hp/pre/bd/chain）。
-      // 连线层（under）插到音符层之前——线从音符背后穿过，长滑弦/跨弦链不压任何音名；
-      // 记号层（over：推弦弯钩、幽灵音小圆）叠最上
-      const unionNotes = buildNotes(union);
-      const { under, over } = buildActionOverlay({ transitions: specs, frames, posOf: id => getNotePosition(id, unionNotes) });
-      const fragNode = s => {
-        const d = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${s}</svg>`, 'image/svg+xml');
-        return d.documentElement && d.documentElement.firstChild ? doc.importNode(d.documentElement.firstChild, true) : null;
-      };
-      if (under) {
-        const node = fragNode(under);
-        const notesG = doc.querySelector('g.notes');
-        if (node && notesG) notesG.parentNode.insertBefore(node, notesG);
-        else if (node) doc.documentElement.appendChild(node);
-      }
-      if (over) {
-        const node = fragNode(over);
-        if (node) doc.documentElement.appendChild(node);
-      }
-      boardSvg = new XMLSerializer().serializeToString(doc);
-      const img = await new Promise((resolve, reject) => {
-        const blob = new Blob([boardSvg], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const image = new Image();
-        image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
-        image.onerror = () => { URL.revokeObjectURL(url); reject(new Error(tf0.snapshotDecodeFail)); };
-        image.src = url;
-      });
-      const w = img.naturalWidth || Number(settings.width) || 720;
-      const h = img.naturalHeight || Math.round(w * ((cropBox ? cropBox.h / cropBox.w : fullVB.h / fullVB.w)));
-      const canvas = document.createElement('canvas');
-      canvas.width = w; canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--background-color').trim() || CANVAS_COLORS.bgFallback;
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(img, 0, 0);
-      const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-      if (!blob) throw new Error(tf0.pngEncodeFail);
-      if (navigator.clipboard && window.ClipboardItem) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        showToast(tf0.snapshotCopied, 'success');
-      } else {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = `fretboard-${Date.now()}.png`;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-        showToast(tf0.clipboardFallback, 'info');
-      }
-    } catch (error) {
-      showToast(fmt(tf0.copySnapshotFail, { msg: error.message }), 'error');
-    } finally {
-      setExporting(null);
-    }
-  }, [includeMarkers, showNotes, horizontalCrop, verticalCrop, showToast]);
+  const {
+    exporting,
+    exportClip,
+    copyGifToClipboard,
+    copyUnionSnapshot,
+  } = useDynamicExport({
+    framesRef,
+    transitionsRef,
+    animSettingsRef,
+    dynamic,
+    cumulativeView,
+    includeMarkers,
+    showNotes,
+    horizontalCrop,
+    verticalCrop,
+    showToast,
+  });
 
   // 键盘事件 - 使用 ref 保持最新值，避免频繁重新注册导致重复触发
   const handlerParamsRef = useRef();
@@ -1972,62 +1659,17 @@ function Fretboard({ mode = 'normal' }) {
       </figure>
       </div>
 
-      {mode === 'dynamic' && dynamic.frames.length > 0 && (
-        <div className="dyn-frames-strip" data-mode={dynamic.viewMode}>
-          {dynamic.frames.map((frame, i) => (
-            <div
-              key={i}
-              className={`dyn-frame-thumb ${i === (dynamic.viewMode === 'edit' ? dynamic.editIdx : (playingIdx !== null ? (playSteps.frameOf[playingIdx] ?? 0) : (previewFrame ?? 0))) ? 'active' : ''}`}
-              onClick={() => {
-                if (dynamic.viewMode === 'edit') {
-                  dynamic.gotoFrame(i);
-                } else {
-                  // 预览态：点击 = 板面切到该帧静态查看（不播放，▶ 才播）
-                  previewFrameRef.current = i;
-                  setPreviewFrame(i);
-                  if (playingIdx !== null) setPlayingIdx(null);
-                }
-              }}
-              title={dynamic.viewMode === 'edit' ? fmt(tf.frameN, { n: i + 1 }) : fmt(tf.viewFrameN, { n: i + 1 })}
-            >
-              <ScoreBoard snapshot={{ state: frame }} />
-              <span className="dyn-frame-no">{i + 1}</span>
-              {dynamic.viewMode === 'edit' && (
-                <button
-                  className="dyn-thumb-del"
-                  onClick={e => { e.stopPropagation(); dynamic.deleteFrame(i); }}
-                  disabled={playingIdx !== null || dynamic.frames.length <= 1}
-                  title={fmt(tf.delFrameN, { n: i + 1 })}
-                >×</button>
-              )}
-            </div>
-          ))}
-          {dynamic.viewMode === 'edit' && (
-            <button
-              className="dyn-thumb-add"
-              onClick={() => dynamic.addFrame(dynamic.frames.length - 1)}
-              disabled={playingIdx !== null}
-              title={tf.addFrame}
-            >＋</button>
-          )}
-        </div>
-      )}
-
-      {false && (
-
-        <div className="dyn-frames-strip">
-          {dynamic.frames.map((frame, i) => (
-            <div
-              key={i}
-              className={`dyn-frame-thumb ${i === dynamic.editIdx ? 'active' : ''}`}
-              onClick={() => dynamic.gotoFrame(i)}
-              title={fmt(tf.frameN, { n: i + 1 })}
-            >
-              <ScoreBoard snapshot={{ state: frame }} />
-              <span className="dyn-frame-no">{i + 1}</span>
-            </div>
-          ))}
-        </div>
+      {mode === 'dynamic' && (
+        <DynamicFramesStrip
+          dynamic={dynamic}
+          playingIdx={playingIdx}
+          playSteps={playSteps}
+          previewFrame={previewFrame}
+          previewFrameRef={previewFrameRef}
+          setPreviewFrame={setPreviewFrame}
+          setPlayingIdx={setPlayingIdx}
+          tf={tf}
+        />
       )}
 
       {mode === 'dynamic' && (
@@ -2062,85 +1704,57 @@ function Fretboard({ mode = 'normal' }) {
       />
       )}
 
-      {mode === 'dynamic' && (
-        <div className="dynamic-right-panel">
+      {(() => {
+        const menuProps = {
+          selectedColorLevel,
+          selectedColor,
+          inTintMode,
+          onSelectColor: selectColorMemo,
+          onOpenTintPalette: openTintPaletteMemo,
+          onCycleTintColor: cyclePaletteTintColorMemo,
+          onReplaceAllTintNotes: replaceAllTintNotesMemo,
+          enharmonic,
+          onToggleEnharmonic: toggleEnharmonicMemo,
+          onToggleVisibility: toggleVisibilityMemo,
+          connectionMode,
+          connectionPresetId,
+          onSelectConnectionPreset: selectConnectionPreset,
+          onSaveSVG: saveSVGMemo,
+          includeMarkers,
+          setIncludeMarkers,
+          copyOnly,
+          setCopyOnly,
+          showNotes,
+          setShowNotes,
+          horizontalCrop,
+          hideDock,
+          setHideDock,
+          setHorizontalCrop,
+          verticalCrop,
+          setVerticalCrop,
+          onReset: resetMemo,
+          rootNote,
+          onRootNoteSelect: setRootNote,
+          displayMode,
+          setDisplayMode,
+          t,
+        };
+        if (mode === 'dynamic') {
+          return (
+            <div className="dynamic-right-panel">
+              <FretboardMenu {...menuProps} allowBendPreset={false} />
+            </div>
+          );
+        }
+        return mode === 'normal' ? (
           <FretboardMenu
-            selectedColorLevel={selectedColorLevel}
-            selectedColor={selectedColor}
-            inTintMode={inTintMode}
-            onSelectColor={selectColorMemo}
-            onOpenTintPalette={openTintPaletteMemo}
-            onCycleTintColor={cyclePaletteTintColorMemo}
-            onReplaceAllTintNotes={replaceAllTintNotesMemo}
-            enharmonic={enharmonic}
-            onToggleEnharmonic={toggleEnharmonicMemo}
-            onToggleVisibility={toggleVisibilityMemo}
-            connectionMode={connectionMode}
-            connectionPresetId={connectionPresetId}
-            onSelectConnectionPreset={selectConnectionPreset}
-            allowBendPreset={false}
-            onSaveSVG={saveSVGMemo}
-            includeMarkers={includeMarkers}
-            setIncludeMarkers={setIncludeMarkers}
-            copyOnly={copyOnly}
-            setCopyOnly={setCopyOnly}
-            showNotes={showNotes}
-            setShowNotes={setShowNotes}
-            horizontalCrop={horizontalCrop}
-            hideDock={hideDock}
-            setHideDock={setHideDock}
-            setHorizontalCrop={setHorizontalCrop}
-            verticalCrop={verticalCrop}
-            setVerticalCrop={setVerticalCrop}
-            onReset={resetMemo}
-            rootNote={rootNote}
-            onRootNoteSelect={setRootNote}
-            displayMode={displayMode}
-            setDisplayMode={setDisplayMode}
-            t={t}
+            {...menuProps}
+            stitchUnify={stitchUnify}
+            setStitchUnify={toggleStitchUnify}
+            stitchUnifyVisible
           />
-        </div>
-      )}
-
-      {mode === 'normal' && (
-      <FretboardMenu
-        selectedColorLevel={selectedColorLevel}
-        selectedColor={selectedColor}
-        inTintMode={inTintMode}
-        onSelectColor={selectColorMemo}
-        onOpenTintPalette={openTintPaletteMemo}
-        onCycleTintColor={cyclePaletteTintColorMemo}
-        onReplaceAllTintNotes={replaceAllTintNotesMemo}
-        enharmonic={enharmonic}
-        onToggleEnharmonic={toggleEnharmonicMemo}
-        onToggleVisibility={toggleVisibilityMemo}
-        connectionMode={connectionMode}
-        connectionPresetId={connectionPresetId}
-        onSelectConnectionPreset={selectConnectionPreset}
-        onSaveSVG={saveSVGMemo}
-        includeMarkers={includeMarkers}
-        setIncludeMarkers={setIncludeMarkers}
-        copyOnly={copyOnly}
-        setCopyOnly={setCopyOnly}
-        showNotes={showNotes}
-        setShowNotes={setShowNotes}
-        horizontalCrop={horizontalCrop}
-        hideDock={hideDock}
-        setHideDock={setHideDock}
-        setHorizontalCrop={setHorizontalCrop}
-        verticalCrop={verticalCrop}
-        setVerticalCrop={setVerticalCrop}
-        stitchUnify={stitchUnify}
-        setStitchUnify={toggleStitchUnify}
-        stitchUnifyVisible={mode === 'normal'}
-        onReset={resetMemo}
-        rootNote={rootNote}
-        onRootNoteSelect={setRootNote}
-        displayMode={displayMode}
-        setDisplayMode={setDisplayMode}
-        t={t}
-      />
-      )}
+        ) : null;
+      })()}
 
       {mode === 'normal' && (
         <StitchDock
