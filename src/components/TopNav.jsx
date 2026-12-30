@@ -183,7 +183,7 @@ export function TopNav({ mode }) {
 				))}
 			</nav>
 			<div className="top-nav-right">
-				<span className="top-nav-ver" title={fmt(tr.versionTitle, { v: "v1.1.1" })}>v1.1.1</span>
+				<span className="top-nav-ver">v1.1.1</span>
 				{syncBadge ? (
 					<button className={`top-nav-sync ${syncBadge.cls}`}
 						title={syncBadge.cls === "error" ? tr.syncErrorTip : tr.syncStatusTip}

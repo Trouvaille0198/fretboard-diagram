@@ -269,7 +269,7 @@ export function ChartListPage() {
 				<div className="cc-modal-mask" onMouseDown={e => { if (e.target === e.currentTarget) setTrashOpen(false); }}>
 					<div className="cc-modal cc-dialog cc-trash-modal">
 						<div className="cc-modal-head">
-							<span className="cc-modal-title"><IconTrash /> {ts.trashTitle}<small className="cc-modal-sub"> · {ts.trashSub(TRASH_TTL_DAYS)}</small></span>
+							<span className="cc-modal-title"><IconTrash /> {ts.trashTitle}<small className="cc-modal-sub">{ts.trashSub(TRASH_TTL_DAYS)}</small></span>
 							<button className="cc-modal-x" onClick={() => setTrashOpen(false)}><IconX /></button>
 						</div>
 						<div className="cc-modal-body">

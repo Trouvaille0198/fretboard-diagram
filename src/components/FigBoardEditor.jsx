@@ -494,7 +494,10 @@ export function FigBoardEditor({ initialData, chord, viewKey, onAutoSave, onClos
   return (
     <div className="figbe">
       <div className="figbe-top">
-        <span className="figbe-title">{tf.title}{chord ? ` · ${formatName(chord, viewKey || { root: 0, minor: false })}` : ""}</span>
+        <span className="figbe-title">
+          {tf.title}
+          {chord ? <span className="figbe-title-chord">{formatName(chord, viewKey || { root: 0, minor: false })}</span> : null}
+        </span>
         <button className="button sm" onClick={openSave}>{tf.saveShape}</button>
         {positions ? <button className="button sm" onClick={cyclePos}
           title={fmt(tf.shiftPosTip, { f: lastCand.rootFret })}>{tf.shiftPos}</button> : null}

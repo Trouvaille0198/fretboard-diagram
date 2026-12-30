@@ -81,7 +81,14 @@ export function ChartToolbar({
 					)}
 
 					<div className="cc-score-meta">
-						<button className={`cc-settings-btn${settingsOpen ? " on" : ""}`} title={ts.settingsTip} onClick={() => setSettingsOpen((v) => !v)}><IconSliders size={14} /> {keyLabelText(song.key?.letter ?? keySpellOf(song.key?.root ?? 0).letter, song.key?.acc ?? 0, !!song.key?.minor)} ·{" "} {song.timeSig ?? 4}/{song.timeSigUnit === 8 ? 8 : 4} · ♩={song.bpm ?? 72}</button>
+						<button className={`cc-settings-btn${settingsOpen ? " on" : ""}`} title={ts.settingsTip} onClick={() => setSettingsOpen((v) => !v)}>
+							<IconSliders size={14} />
+							<span className="cc-settings-meta">
+								<span>{keyLabelText(song.key?.letter ?? keySpellOf(song.key?.root ?? 0).letter, song.key?.acc ?? 0, !!song.key?.minor)}</span>
+								<span>{song.timeSig ?? 4}/{song.timeSigUnit === 8 ? 8 : 4}</span>
+								<span>♩={song.bpm ?? 72}</span>
+							</span>
+						</button>
 						<button
 							className={`cc-compact-btn${compactView ? " on" : ""}`}
 							title={ts.compactTip}

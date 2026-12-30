@@ -130,6 +130,12 @@
     font-variant-numeric: tabular-nums;
 }
 
+.cc-settings-meta {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 9px;
+}
+
 .cc-settings-btn:hover,
 .cc-compact-btn:hover {
     border-color: var(--app-border-strong);
@@ -452,7 +458,7 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 .cc-sheet-head-meta {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 10px;
     font-size: var(--app-fs-sm);
     color: var(--app-text-muted);
     font-variant-numeric: tabular-nums;
@@ -508,7 +514,7 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 .cc-sheet-meta {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 14px;
     margin-top: 6px;
     font-size: var(--app-fs-md);
     font-weight: 500;
@@ -519,11 +525,6 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 .cc-sheet-meta-item.key {
     color: var(--app-text);
     font-weight: 600;
-}
-
-.cc-meta-dot {
-    color: var(--app-text-soft);
-    opacity: 0.6;
 }
 
 .cc-export-footer {
@@ -2004,6 +2005,7 @@ html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn
 }
 
 .cc-modal-sub {
+    margin-left: 8px;
     color: var(--app-text-soft);
     font-weight: 400;
     font-size: var(--app-fs-sm);

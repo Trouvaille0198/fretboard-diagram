@@ -429,6 +429,11 @@ html[data-theme="light"] .figbe-box .button {
     white-space: nowrap;
 }
 
+.figbe-title-chord {
+    margin-left: 8px;
+    font-weight: 600;
+}
+
 .figbe-body {
     display: flex;
     flex-direction: column;

@@ -33,7 +33,6 @@ export const zh = {
 		tools: "工具",
 		normalShort: "指板",
 		chordsShort: "和弦谱",
-		versionTitle: "当前版本 {v}",
 		syncing: "同步中…",
 		offlinePending: "离线（待同步 {n}）",
 		offline: "离线",
@@ -96,7 +95,6 @@ export const zh = {
 		tabMelody: "旋律",
 		tabText: "文本",
 		tabColor: "着色",
-		tabNA: "和弦谱不支持此功能",
 		lyricsFor: "当前小节歌词",
 		tintLabel: "小节着色",
 		tintClear: "清除",
@@ -108,12 +106,10 @@ export const zh = {
 			repeatEnd: "反复结束",
 		},
 		attachContinue: "继续编辑",
-		attachStaticHint: "绘制静态和弦指法",
 		editAttach: "编辑配图",
 		attachStatic: "指板图",
 		save: "保存",
 		cancel: "取消",
-		imageHint2: "",
 		imageLabel: "配图",
 		attachImage: "添加配图",
 		changeImage: "更换配图",
@@ -175,7 +171,6 @@ export const zh = {
 		noSongs: "暂无曲目",
 		noMatch: "没有匹配的曲目",
 		rename: "重命名",
-		renameTip: "双击重命名",
 		untitled: "未命名曲目",
 		current: "正在编辑",
 		duplicate: "创建副本",
@@ -315,7 +310,6 @@ export const zh = {
 		accSharpTitle: "升号 (♯)",
 		keyChangeFrom: "本小节起",
 		legendTitle: "和弦指法图",
-		legendHint: "显示对应和弦的指法图",
 		attachTip: "添加吉他和弦指法图",
 		attachViewTip: "查看或编辑和弦指法图",
 		copyTitle: "复制模式",
@@ -349,7 +343,6 @@ export const zh = {
 		lyricsPh: "输入歌词（空格对齐）",
 		addMeasureEnd: "追加小节",
 		perLine: "每行小节",
-		kbdHint: "1-7 级数 · 0 休止 · - 延音 · Tab 下一小节 · Space 播放",
 		splitTip: "反拍拆分 / 合并 (Enter)",
 		degreeLabel: "级数",
 		qualityLabel: "和弦类型",
@@ -383,7 +376,6 @@ export const zh = {
 			slow: "慢魂",
 		},
 		emptySlot: "按 1-7 输入和弦",
-		buildVerTip: "界面版本",
 	},
 
 	// FretboardGallery
@@ -402,7 +394,6 @@ export const zh = {
 		noThumbnail: "无缩略图",
 		deleteStateTitle: "删除",
 		shareStateTitle: "分享",
-		renameHint: "双击重命名",
 		importDialogTitle: "导入指板状态",
 		tabString: "分享码",
 		tabSvg: "SVG 文件",
@@ -460,8 +451,8 @@ export const zh = {
 	palette: {
 		tintTitle: (name, shortcut) =>
 			shortcut
-				? `${name} (${shortcut}) · 滚轮切换明暗`
-				: `${name} · 滚轮切换明暗`,
+				? `${name} (${shortcut})，滚轮切换明暗`
+				: `${name}，滚轮切换明暗`,
 		replaceConfirm: (name) =>
 			`确定替换为该颜色吗？\n\n所有标记音符将替换为 ${name} 对应色系的颜色。`,
 	},

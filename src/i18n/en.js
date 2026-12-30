@@ -33,7 +33,6 @@ export const en = {
 		tools: "Tools",
 		normalShort: "Board",
 		chordsShort: "Chart",
-		versionTitle: "Version {v}",
 		syncing: "Syncing…",
 		offlinePending: "Offline ({n} pending)",
 		offline: "Offline",
@@ -96,7 +95,6 @@ export const en = {
 		tabMelody: "Melody",
 		tabText: "Text",
 		tabColor: "Color",
-		tabNA: "Not supported in chord charts",
 		lyricsFor: "Measure lyrics",
 		tintLabel: "Measure tint",
 		tintClear: "Clear",
@@ -108,12 +106,10 @@ export const en = {
 			repeatEnd: "Repeat End",
 		},
 		attachContinue: "Continue editing",
-		attachStaticHint: "Draw static chord fingering",
 		editAttach: "Edit attachment",
 		attachStatic: "Fretboard",
 		save: "Save",
 		cancel: "Cancel",
-		imageHint2: "",
 		imageLabel: "Image",
 		attachImage: "Add image",
 		changeImage: "Change",
@@ -175,7 +171,6 @@ export const en = {
 		noSongs: "No songs yet",
 		noMatch: "No matching songs",
 		rename: "Rename",
-		renameTip: "Double-click to rename",
 		untitled: "Untitled Song",
 		current: "Editing",
 		duplicate: "Duplicate",
@@ -315,7 +310,6 @@ export const en = {
 		accSharpTitle: "Sharp (♯)",
 		keyChangeFrom: "From this bar",
 		legendTitle: "Chord Diagrams",
-		legendHint: "Show diagrams for chords",
 		attachTip: "Add chord diagram",
 		attachViewTip: "View or edit chord diagram",
 		copyTitle: "Copy Mode",
@@ -349,7 +343,6 @@ export const en = {
 		lyricsPh: "Lyrics (align with spaces)",
 		addMeasureEnd: "Append bar",
 		perLine: "Bars per line",
-		kbdHint: "1-7 degree · 0 rest · - hold · Tab next bar · Space play",
 		splitTip: "Split / merge beat (Enter)",
 		degreeLabel: "Degree",
 		qualityLabel: "Chord Type",
@@ -383,7 +376,6 @@ export const en = {
 			slow: "Slow Soul",
 		},
 		emptySlot: "Press 1-7 to enter chord",
-		buildVerTip: "UI version",
 	},
 
 	// FretboardGallery
@@ -402,7 +394,6 @@ export const en = {
 		noThumbnail: "No thumbnail",
 		deleteStateTitle: "Delete",
 		shareStateTitle: "Share",
-		renameHint: "Double-click to rename",
 		importDialogTitle: "Import Fretboard State",
 		tabString: "Share code",
 		tabSvg: "SVG file",
@@ -460,8 +451,8 @@ export const en = {
 	palette: {
 		tintTitle: (name, shortcut) =>
 			shortcut
-				? `${name} (${shortcut}) · scroll to cycle tints`
-				: `${name} · scroll to cycle tints`,
+				? `${name} (${shortcut}), scroll to cycle tints`
+				: `${name}, scroll to cycle tints`,
 		replaceConfirm: (name) =>
 			`Replace with this color?\n\nThis will replace all marked notes with the ${name} palette.`,
 	},

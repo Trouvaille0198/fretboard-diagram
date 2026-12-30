@@ -58,9 +58,7 @@ function SheetHeader({ song, mode, compactHeader, onRename, onRenameBlur, ts }) 
 				<span className="cc-sheet-head-title">{song.name || ts.untitled || "未命名曲目"}</span>
 				<span className="cc-sheet-head-meta">
 					<span>{kLabel}</span>
-					<span className="cc-meta-dot" aria-hidden="true">·</span>
 					<span>{timeSigText}</span>
-					<span className="cc-meta-dot" aria-hidden="true">·</span>
 					<span>{bpmText}</span>
 				</span>
 			</div>
@@ -95,9 +93,7 @@ function SheetHeader({ song, mode, compactHeader, onRename, onRenameBlur, ts }) 
 			</div>
 			<div className="cc-sheet-meta">
 				<span className="cc-sheet-meta-item key">{kLabel}</span>
-				<span className="cc-meta-dot" aria-hidden="true">·</span>
 				<span className="cc-sheet-meta-item">{timeSigText}</span>
-				<span className="cc-meta-dot" aria-hidden="true">·</span>
 				<span className="cc-sheet-meta-item">{bpmText}</span>
 			</div>
 		</div>

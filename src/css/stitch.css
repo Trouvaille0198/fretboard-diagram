@@ -336,13 +336,6 @@
     }
 }
 
-.stitch-panel-foot {
-    padding: 8px 2px 2px;
-    font-size: var(--app-fs-xs);
-    color: var(--app-text-soft);
-    text-align: center;
-}
-
 .stitch-empty {
     display: flex;
     flex-direction: column;

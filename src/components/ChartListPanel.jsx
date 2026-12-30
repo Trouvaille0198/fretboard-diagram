@@ -41,7 +41,7 @@ export function ChartListPanel({ charts, currentId, onOpen, onNew, onDuplicate, 
 		<div className={page ? "cc-songs-page-box" : "cc-modal-mask"} onMouseDown={e => { if (!page && e.target === e.currentTarget) onClose(); }}>
 			<div className={page ? "cc-songs-page-box-inner" : "cc-modal cc-songs"}>
 				<div className="cc-modal-head">
-					<span className="cc-modal-title">{ts.songsTitle}<small className="cc-modal-sub"> · {charts.length} {ts.songsUnit}</small></span>
+					<span className="cc-modal-title">{ts.songsTitle}<small className="cc-modal-sub">{charts.length} {ts.songsUnit}</small></span>
 					{page ? null : <button className="cc-modal-x" onClick={onClose}>✕</button>}
 				</div>
 				<div className="cc-modal-body">
@@ -92,7 +92,7 @@ export function ChartListPanel({ charts, currentId, onOpen, onNew, onDuplicate, 
 											else onOpen(c.id);
 										}}>
 										{page && selMode ? (
-											<input type="checkbox" className="cc-song-check" title={ts.checkTip}
+											<input type="checkbox" className="cc-song-check" aria-label={ts.checkTip}
 												checked={sel?.has(c.id) || false}
 												onClick={e => e.stopPropagation()}
 												onChange={e => onToggleSel(c.id, e.target.checked)} />
@@ -108,7 +108,7 @@ export function ChartListPanel({ charts, currentId, onOpen, onNew, onDuplicate, 
 														if (e.key === "Escape") { e.preventDefault(); setEditingId(null); }
 													}} />
 											) : (
-												<div className="cc-song-name" title={ts.renameTip}
+												<div className="cc-song-name"
 													onDoubleClick={e => { e.stopPropagation(); setEditingId(c.id); setDraft(c.name || ""); }}>
 												{c.name || ts.untitled}
 												{c.localOnly ? <span className="cc-song-local" title={ts.localBadgeTip}>{ts.localBadge}</span> : null}

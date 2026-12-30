@@ -103,7 +103,7 @@ function StitchBlock({ block, index, unify, L, busy, onCopy, onDownload, onRemov
             const dnd = {
               dragging: dragId === item.id,
               dragOver: overId === item.id && dragId !== null && dragId !== item.id,
-              title: `${L('dragTitle')} · ${L('restoreTitle')}`,
+              title: `${L('dragTitle')}\n${L('restoreTitle')}`,
               onDragStart: e => {
                 setDragId(item.id);
                 if (e.dataTransfer) {
@@ -284,7 +284,6 @@ export function StitchDock({ blocks, onRemoveItem, onRemoveBlock, onMoveItem, on
               >
                 {L('newBlockHint')}
               </div>
-              <div className="stitch-panel-foot">{L('hint')}</div>
             </>
           ) : (
             <div className="stitch-empty">
