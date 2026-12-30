@@ -7,37 +7,37 @@
  */
 
 :root {
-    --app-bg: #080e12;
-    --app-bg-secondary: #0e1820;
-    --app-panel: rgba(13, 21, 28, 0.92);
-    --app-panel-strong: rgba(16, 27, 35, 0.97);
+    --app-bg: #121314;
+    --app-bg-secondary: #191a1c;
+    --app-panel: #161719;
+    --app-panel-strong: #1e2022;
     --app-panel-soft: var(--app-sheen);
-    --app-input-bg: var(--app-sheen);
-    --app-input-bg-focus: color-mix(in srgb, #fff 9%, transparent);
-    --app-border: rgba(150, 200, 230, 0.13);
-    --app-border-strong: rgba(180, 218, 232, 0.28);
-    --app-text: #e8eff4;
-    --app-text-muted: rgba(232, 239, 244, 0.74);
-    --app-text-soft: rgba(232, 239, 244, 0.50);
+    --app-input-bg: rgba(255, 255, 255, 0.045);
+    --app-input-bg-focus: rgba(255, 255, 255, 0.08);
+    --app-border: rgba(255, 255, 255, 0.09);
+    --app-border-strong: rgba(255, 255, 255, 0.16);
+    --app-text: #f2f1ed;
+    --app-text-muted: rgba(242, 241, 237, 0.72);
+    --app-text-soft: rgba(242, 241, 237, 0.52);
     /* 最弱一级正文（登录弹窗底部说明等）；原来只有 var() 回退值，现在正式定义 */
-    --app-text-dim: #7d93a3;
+    --app-text-dim: #8e9298;
     --app-accent: #f3ba62;
-    --app-accent-strong: #de9d42;
+    --app-accent-strong: #e0a44c;
     --app-accent-warm: #f7cf8d;
-    --app-accent-text: #ffe1ac;
-    --app-success: #88d39f;
-    --app-danger: #f08a84;
+    --app-accent-text: #f3ba62;
+    --app-success: #7ec98f;
+    --app-danger: #e8837c;
     --app-warning: #f3ba62;
     --app-control-thumb-bg: #ffffff;
     --app-control-thumb-border: #e4a54b;
     --app-control-thumb-border-hover: #f3c67d;
-    --app-shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.46), 0 0 0 1px rgba(0, 0, 0, 0.20);
-    --app-shadow-md: 0 16px 36px rgba(0, 0, 0, 0.34), 0 0 0 1px rgba(0, 0, 0, 0.12);
-    --app-radius-xl: 24px;
-    --app-radius-lg: 18px;
-    --app-radius-md: 14px;
-    --app-radius-sm: 10px;
-    --app-radius-xs: 8px;
+    --app-shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(0, 0, 0, 0.35);
+    --app-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(0, 0, 0, 0.20);
+    --app-radius-xl: 14px;
+    --app-radius-lg: 12px;
+    --app-radius-md: 10px;
+    --app-radius-sm: 8px;
+    --app-radius-xs: 6px;
     --app-radius-pill: 999px;
 
     /* 线/描边色阶（一次定义，主题可覆写）。
@@ -49,28 +49,28 @@
     --app-sheen: rgba(255, 255, 255, 0.05);
 
     /* 强调色上的深色文字（金底按钮）；强调色 alpha 梯度统一 color-mix(var(--app-accent)) 派生 */
-    --app-ink-on-accent: #10161c;
+    --app-ink-on-accent: #161310;
     /* 形状库/fig 编辑区文字灰阶（历史值，暂不随主题；需亮色适配时在下方 light 块覆写） */
-    --app-text-fig: #dfe7ee;
-    --app-text-fig-soft: #9fb2c0;
-    --app-text-fig-muted: #8ba0b0;
+    --app-text-fig: #e6e5e0;
+    --app-text-fig-soft: #a3a7ad;
+    --app-text-fig-muted: #8e939a;
     /* 和弦谱强调色 root 兜底（.cc-page 内另有同值定义；保证任何渲染位置都解析，
        各处 var() 的蓝色死回退（#3d8bff/#2f7ae8/#6fb0ff）已删） */
     --cc-accent: var(--app-accent);
     --cc-accent-weak: color-mix(in srgb, var(--app-accent) 13%, transparent);
-    --cc-text: #dfe7ee; /* 和弦谱谱面墨色（历史上是 var 活回退，v225 起正式定义） */
+    --cc-text: #ecebe6; /* 和弦谱谱面墨色（历史上是 var 活回退，v225 起正式定义） */
     --cc-accent-text: var(--app-accent-text);
     /* 和弦谱谱纸与刻版语义 token（深色默认；浅色在 light 块覆写，页面与导出共用） */
-    --cc-sheet-bg: #0c141b;
-    --cc-staff-bg: rgba(255, 255, 255, 0.025);
-    --cc-staff-line: rgba(180, 218, 232, 0.16);
-    --cc-beat-sep: rgba(180, 218, 232, 0.08);
-    --cc-beat-dot: rgba(232, 239, 244, 0.28);
-    --cc-bar-ink: rgba(232, 239, 244, 0.82);
+    --cc-sheet-bg: #222428;
+    --cc-staff-bg: rgba(255, 255, 255, 0.015);
+    --cc-staff-line: rgba(255, 255, 255, 0.15);
+    --cc-beat-sep: rgba(255, 255, 255, 0.065);
+    --cc-beat-dot: rgba(236, 235, 230, 0.13);
+    --cc-bar-ink: rgba(236, 235, 230, 0.85);
     --cc-rehearsal-bg: color-mix(in srgb, var(--app-accent) 13%, transparent);
     --cc-rehearsal-border: color-mix(in srgb, var(--app-accent) 44%, transparent);
-    --cc-key-bg: rgba(136, 211, 159, 0.12);
-    --cc-key-ink: #88d39f;
+    --cc-key-bg: rgba(255, 255, 255, 0.06);
+    --cc-key-ink: var(--app-text);
     --cc-fig-line: rgba(226, 236, 244, 0.58);
     --cc-fig-fret: rgba(226, 236, 244, 0.30);
     --cc-fig-dot: #edf2f7;
@@ -117,50 +117,54 @@
     --app-fs-sm: 12px;
     --app-fs-md: 13px;
     --app-fs-lg: 14px;
-    --background-color: var(--app-bg);
-    --text-color: var(--app-text-muted);
+    --background-color: var(--cc-sheet-bg);
+    --text-color: var(--app-text);
     color-scheme: dark;
 }
 
 /* Light mode tokens */
 html[data-theme="light"] {
-    --app-bg: #e8eef6;
-    --app-bg-secondary: #dce5ef;
-    --app-panel: rgba(255, 255, 255, 0.94);
-    --app-panel-strong: rgba(255, 255, 255, 0.985);
-    --app-panel-soft: rgba(24, 52, 80, 0.06);
-    --app-input-bg: rgba(24, 52, 80, 0.06);
-    --app-input-bg-focus: rgba(24, 52, 80, 0.1);
-    --app-border: rgba(44, 76, 109, 0.18);
-    --app-border-strong: rgba(37, 74, 112, 0.32);
-    --app-text: #162736;
-    --app-text-muted: rgba(22, 39, 54, 0.82);
-    --app-text-soft: rgba(22, 39, 54, 0.68);
+    --app-bg: #f3f2ee;
+    --app-bg-secondary: #eae9e4;
+    --app-panel: #ffffff;
+    --app-panel-strong: #ffffff;
+    --app-panel-soft: rgba(24, 26, 28, 0.045);
+    --app-input-bg: rgba(24, 26, 28, 0.04);
+    --app-input-bg-focus: rgba(24, 26, 28, 0.07);
+    --app-border: rgba(24, 26, 28, 0.11);
+    --app-border-strong: rgba(24, 26, 28, 0.20);
+    --app-text: #1c1d1f;
+    --app-text-muted: rgba(28, 29, 31, 0.76);
+    --app-text-soft: rgba(28, 29, 31, 0.58);
     /* 警示色文字：深色主题的 #f3ba62 落在亮底上只有 1.37:1（「本地」徽标实测），亮色改用深金 */
     --app-warning: #8a5a12;
     /* 强调底上的字：亮色强调色 #b4690e 上白字只有 4.25:1、黑字 #10161c 只有 4.45:1，纯黑才到 4.94:1 */
-    --app-ink-on-accent: #000;
+    --app-ink-on-accent: #1c1d1f;
     /* 弱正文与危险色：深色主题的值在亮底上分别只有 3.19:1（--app-text-dim 回退）与 2.4:1（--app-danger） */
-    --app-text-dim: #5a6b7a;
-    --app-danger: #c0392b;
-    --app-shadow-lg: 0 24px 56px rgba(53, 84, 115, 0.18), 0 0 0 1px rgba(60, 88, 116, 0.08);
-    --app-shadow-md: 0 14px 32px rgba(53, 84, 115, 0.14), 0 0 0 1px rgba(60, 88, 116, 0.08);
-    /* 强调色文字：深色主题的 #ffe1ac 在白底上几乎看不见（顶栏当前页签就中招），亮色改用深金 */
+    --app-text-dim: #5d636b;
+    --app-danger: #b42318;
+    --app-success: #16734a;
+    --app-sheen: rgba(24, 26, 28, 0.045);
+    --app-line-soft: rgba(24, 26, 28, 0.06);
+    --app-line-lighter: rgba(24, 26, 28, 0.04);
+    --app-shadow-lg: 0 20px 48px rgba(24, 26, 28, 0.14), 0 0 0 1px rgba(24, 26, 28, 0.06);
+    --app-shadow-md: 0 8px 24px rgba(24, 26, 28, 0.09), 0 0 0 1px rgba(24, 26, 28, 0.05);
+    /* 强调色文字：深色主题的浅金在白底上几乎看不见，亮色用深金 */
     --app-accent-text: #8a5a12;
-    --cc-text: #162736;
+    --cc-text: #1c1d1f;
     --cc-accent: #b4690e;
-    --cc-accent-weak: color-mix(in srgb, #b4690e 11%, transparent);
-    --cc-accent-text: #8a520c;
+    --cc-accent-weak: color-mix(in srgb, #b4690e 10%, transparent);
+    --cc-accent-text: #8a5a12;
     --cc-sheet-bg: #ffffff;
-    --cc-staff-bg: rgba(22, 39, 54, 0.025);
-    --cc-staff-line: rgba(30, 58, 86, 0.20);
-    --cc-beat-sep: rgba(30, 58, 86, 0.10);
-    --cc-beat-dot: rgba(22, 39, 54, 0.26);
-    --cc-bar-ink: #1e2f40;
+    --cc-staff-bg: rgba(24, 26, 28, 0.018);
+    --cc-staff-line: rgba(24, 26, 28, 0.20);
+    --cc-beat-sep: rgba(24, 26, 28, 0.09);
+    --cc-beat-dot: rgba(24, 26, 28, 0.14);
+    --cc-bar-ink: #24262a;
     --cc-rehearsal-bg: color-mix(in srgb, #b4690e 10%, transparent);
     --cc-rehearsal-border: color-mix(in srgb, #b4690e 42%, transparent);
-    --cc-key-bg: rgba(15, 118, 110, 0.10);
-    --cc-key-ink: #0f766e;
+    --cc-key-bg: rgba(24, 26, 28, 0.06);
+    --cc-key-ink: #1c1d1f;
     --cc-fig-line: #475569;
     --cc-fig-fret: #94a3b8;
     --cc-fig-dot: #1e293b;
@@ -170,27 +174,19 @@ html[data-theme="light"] {
     --cc-fig-link: #b45309;
     --cc-fig-bend: #b45309;
     --cc-fig-fretnum: #475569;
-    --background-color: #edf3f9;
-    --text-color: #304454;
+    --background-color: var(--cc-sheet-bg);
+    --text-color: var(--app-text);
     color-scheme: light;
 }
 
 html[data-theme="light"],
 html[data-theme="light"] body {
-    background:
-        radial-gradient(ellipse 60% 50% at 0% 0%, color-mix(in srgb, var(--app-accent) 9%, transparent) 0%, transparent 60%),
-        radial-gradient(ellipse 50% 40% at 100% 8%, rgba(90, 160, 220, 0.09) 0%, transparent 55%),
-        radial-gradient(ellipse 70% 60% at 88% 100%, rgba(70, 150, 200, 0.06) 0%, transparent 58%),
-        linear-gradient(180deg, #eef2f7 0%, #f5f8fc 100%);
+    background: var(--app-bg);
 }
 
 /* 日间模式：#app 同步亮色背景（否则内容限宽外露出夜色底，两侧出现黑条） */
 html[data-theme="light"] #app {
-    background:
-        radial-gradient(ellipse 60% 50% at 0% 0%, color-mix(in srgb, var(--app-accent) 9%, transparent) 0%, transparent 60%),
-        radial-gradient(ellipse 50% 40% at 100% 8%, rgba(90, 160, 220, 0.09) 0%, transparent 55%),
-        radial-gradient(ellipse 70% 60% at 88% 100%, rgba(70, 150, 200, 0.06) 0%, transparent 58%),
-        linear-gradient(180deg, #eef2f7 0%, #f5f8fc 100%);
+    background: var(--app-bg);
 }
 
 html[data-theme="light"] .menu-left,
@@ -318,11 +314,7 @@ html {
     min-height: 100%;
     /* 外壳底色必须走 var(--app-bg) 随主题切换：写死暗色时，暗主题下面板(--app-bg 近黑)两侧会
        露出比面板亮的辉光带、亮主题下则直接一圈黑边——用户实测报告为"左右灰色空隙"bug */
-    background:
-        radial-gradient(ellipse 60% 50% at 0% 0%, color-mix(in srgb, var(--app-accent) 6%, transparent) 0%, transparent 60%),
-        radial-gradient(ellipse 50% 40% at 100% 8%, color-mix(in srgb, var(--app-accent) 4%, transparent) 0%, transparent 55%),
-        radial-gradient(ellipse 70% 60% at 88% 100%, rgba(70, 150, 200, 0.04) 0%, transparent 58%),
-        linear-gradient(180deg, var(--app-bg) 0%, color-mix(in srgb, var(--app-bg) 82%, #000) 100%);
+    background: var(--app-bg);
 }
 
 body {
@@ -340,12 +332,8 @@ body {
     /* clip（而非 hidden）：hidden 会把 #app 变成滚动容器，子孙的 position:sticky 全部失效（tab 行钉顶实测踩雷） */
     overflow-x: clip;
     color: var(--app-text);
-    font-family: "Avenir Next", "Segoe UI", "Trebuchet MS", sans-serif;
-    background:
-        radial-gradient(ellipse 60% 50% at 0% 0%, color-mix(in srgb, var(--app-accent) 6%, transparent) 0%, transparent 60%),
-        radial-gradient(ellipse 50% 40% at 100% 8%, color-mix(in srgb, var(--app-accent) 4%, transparent) 0%, transparent 55%),
-        radial-gradient(ellipse 70% 60% at 88% 100%, rgba(70, 150, 200, 0.04) 0%, transparent 58%),
-        linear-gradient(180deg, var(--app-bg) 0%, color-mix(in srgb, var(--app-bg) 82%, #000) 100%);
+    font-family: "Avenir Next", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--app-bg);
 }
 
 /* 页面滚动条融入主题：Chrome 默认深色滚动条(#2c2c2c)会在暗色外壳右侧形成一条灰带（用户实测报告）。
@@ -646,7 +634,6 @@ path.string {
     stroke: var(--text-color) !important; /* lint-allow-important 对抗 SVG/JS 内联样式（CSS 赢内联的唯一手段） */
     fill: none;
     pointer-events: none;
-    stroke-width: 1px !important; /* lint-allow-important 对抗 SVG/JS 内联样式（CSS 赢内联的唯一手段） */
 }
 
 path.frets {

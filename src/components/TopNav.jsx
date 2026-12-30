@@ -170,6 +170,9 @@ export function TopNav({ mode }) {
 	return (
 		<>
 		<header className="top-nav">
+			<button className="top-nav-brand" onClick={() => { window.location.hash = "#/"; }} title="Fretboard" aria-label="Fretboard">
+				<img src="/favicon.svg" alt="" />
+			</button>
 			<nav className="top-nav-tabs" aria-label={tr.label}>
 				{items.map(it => (
 					<button
@@ -183,7 +186,6 @@ export function TopNav({ mode }) {
 				))}
 			</nav>
 			<div className="top-nav-right">
-				<span className="top-nav-ver">v1.1.1</span>
 				{syncBadge ? (
 					<button className={`top-nav-sync ${syncBadge.cls}`}
 						title={syncBadge.cls === "error" ? tr.syncErrorTip : tr.syncStatusTip}
@@ -194,7 +196,6 @@ export function TopNav({ mode }) {
 				<button className="top-nav-icon cc-prefs-btn" title={tr.prefsTip} onClick={e => { e.stopPropagation(); setPrefsOpen(v => !v); }}><IconSliders /></button>
 				{prefsOpen ? (
 					<div className="cc-prefs" onClick={e => e.stopPropagation()}>
-						<div className="cc-prefs-ver">v1.1.1</div>
 						<button onClick={toggleLang}>{tr.otherLang}</button>
 						<button onClick={() => setTheme(x => (x === "dark" ? "light" : "dark"))}>
 							{theme === "dark" ? tf.themeLight : tf.themeDark}

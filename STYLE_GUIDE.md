@@ -52,7 +52,7 @@
 
 ## 5. 版本链
 
-- `index.html → main.jsx?v=N`、`main.jsx → fretboard.css?v=N`，大改 bump 同步；顶栏水印 vN。
+- `index.html → main.jsx?v=N`、`main.jsx → fretboard.css?v=N`，大改 bump 同步；版本号只在资源 URL 上，界面内不显示版本水印。
 - `fretboard.css`（manifest）只在 `main.jsx` 引入一次（Fretboard/PianoKeyboard 不许再 import，会双份注入）；改 token 进 `src/css/tokens-base.css`。
 - 组件 CSS 不带版本参数（Vite 构建自带 hash）。
 

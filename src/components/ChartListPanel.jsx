@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { fmt, zh } from "../i18n";
-import { IconPlus, IconUpload, IconDownload, IconTrash, IconCopy, IconEdit, IconX } from "./icons";
+import { IconPlus, IconUpload, IconDownload, IconTrash, IconCopy, IconEdit } from "./icons";
 
 // 曲目面板：一处看全部谱子（名称/调/拍号/速度/小节数/更新时间），并就地新建、重命名、复制、删除、导入导出。
 // 之前这些只能挤在工具行「⋯」菜单里的一个 <select>，且预览态不可用——所以看起来像"没有曲目列表"。
@@ -130,7 +130,7 @@ export function ChartListPanel({ charts, currentId, onOpen, onNew, onDuplicate, 
 												<button className="ui-act" title={ts.uploadOne} aria-label={ts.uploadOne} onClick={() => onUpload(c.id)}><IconUpload /></button>
 											) : null}
 											<button className="ui-act" title={ts.exportOne} aria-label={ts.exportOne} onClick={() => onExport(c.id)}><IconDownload /></button>
-											<button className="ui-act danger" title={ts.delSong} aria-label={ts.delSong} onClick={() => onDelete(c.id)}><IconX /></button>
+											<button className="ui-act danger" title={ts.delSong} aria-label={ts.delSong} onClick={() => onDelete(c.id)}><IconTrash /></button>
 										</div>
 									</div>
 									);

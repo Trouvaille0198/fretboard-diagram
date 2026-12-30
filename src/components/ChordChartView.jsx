@@ -1293,8 +1293,6 @@ export function ChordChartView({ songId, sharedSong }) {
 				  })()
 				: null}
 
-			<div className="cc-build-ver">v273</div>
-
 			<ChartDialog dialog={dialog} setDialog={setDialog} inputRef={dialogInputRef} ts={ts} />
 			{toast ? <Toast key={toast.key} message={toast.msg} onClose={() => setToast(null)} /> : null}
 		</div>

@@ -40,7 +40,6 @@
     .top-nav-sync.offline { background: #f0aa6c; }
     .top-nav-sync.error { background: var(--app-danger); }
     .top-nav-sync.error:hover { background: var(--app-danger); }
-    .top-nav-ver { display: none; }
     .top-nav-tabs { min-width: max-content; } /* 容器不许被压到内容宽以下（曾压到 92px，末 tab 溢出压住徽标） */
     .top-nav-user-name {
         max-width: 64px;
