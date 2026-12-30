@@ -87,40 +87,95 @@ export function toggleBoldRange(ranges, s, e, len) {
 
 
 // ===== 同和弦既有指法（编辑器默认面板"最近同和弦"）=====
-// 全曲收集与给定和弦(解析根音 pc + 质量)相同的指法图；靠后的小节(=最近画过)在前,内容去重。
-// keyAtMi:按小节取生效调(谱内转调自动隔离——B 段的 4maj7 不会匹配 D 段的 4maj7)
+const normChordQ = (q) => (q === "M" ? "" : q || ""); // 显式大三 "M" ≡ ""（两侧都归一）
+
+const chordRootPc = (chord, key) => {
+	if (!chord || chord.degree == null) return null;
+	try { return degreePc(chord.degree, chord.acc || 0, key || { root: 0, minor: false }); } catch (e) { return null; }
+};
+
+const figDedupSig = (fig) => {
+	// 规范化签名：只看"画了什么"——音位(可见性+是否幽灵+推弦方向)与连线端点/类型，不看连线随机键名/颜色等
+	//（实测踩雷：JSON.stringify 整对象，连线键名 conn-<随机> 不同 → 内容相同的两张图去重失效）
+	const notes = Object.keys(fig).filter(k => !k.startsWith("conn") && k !== "connections")
+		.map(k => {
+			const n = fig[k] || {};
+			const ghost = (!n.color || n.color === "white") && n.color2 == null;
+			return [k, n.visibility, ghost, n.bend && n.bend.dir ? n.bend.dir : 0];
+		}).sort();
+	const conns = Object.values(fig.connections || {})
+		.map(c => [c.startNoteId, c.endNoteId, c.type || "line", c.ghost ? 1 : 0, c.arrowDirection || "none"]).sort();
+	return JSON.stringify([notes, conns]);
+};
+
+// 全曲收集与给定和弦(解析根音 pc + 质量)相同的指法图；靠后的小节/拍(=最近画过)在前,内容去重。
+// 沿用前序生效和弦：写在 1maj7 后面的空拍/延续拍上的指法图同样归属 1maj7。
+// keyAtMi:按和弦所在小节取生效调(谱内转调自动隔离——B 段的 4maj7 不会匹配 D 段的 4maj7)
 // skip:{mi,si,half} 排除正在编辑的这一拍——历史参考列表不该包含当前这张
 export function collectSameChordFigs(measures, rootPc, quality, keyAtMi, skip = null) {
-	const seen = new Set();
-	const list = [];
-	for (let m = (measures || []).length - 1; m >= 0; m--) {
+	const targetQ = normChordQ(quality);
+	const matches = [];
+	let activeChord = null;
+	let activeMi = 0;
+	for (let m = 0; m < (measures || []).length; m++) {
 		const mm = measures[m];
 		(mm.slots || []).forEach((sl, si) => {
-			(sl.split ? sl.split : [sl]).forEach((u, hi) => {
+			const units = sl.split ? sl.split : [sl];
+			units.forEach((u, hi) => {
+				if (u && u.kind === "chord" && u.chord) {
+					activeChord = u.chord;
+					activeMi = m;
+				}
 				if (skip && m === skip.mi && si === skip.si && hi === (skip.half || 0)) return;
-				if (!u || u.kind !== "chord" || !u.chord || !u.fig || !Object.keys(u.fig).length) return;
-				let uRoot = null;
-				try { uRoot = degreePc(u.chord.degree, u.chord.acc || 0, keyAtMi ? keyAtMi(m) : { root: 0, minor: false }); } catch (e) { /* 坏数据跳过 */ }
-				const nq = (q) => (q === "M" ? "" : q || ""); // 显式大三 "M" ≡ ""（两侧都归一）
-				if (uRoot !== rootPc || nq(u.chord.quality) !== nq(quality)) return;
-				// 规范化签名：只看"画了什么"——音位(可见性+是否幽灵)与连线端点/类型，不看连线随机键名/颜色等
-				//（实测踩雷：JSON.stringify 整对象，连线键名 conn-<随机> 不同 → 内容相同的两张图去重失效）
-				const notes = Object.keys(u.fig).filter(k => !k.startsWith("conn") && k !== "connections")
-					.map(k => {
-						const n = u.fig[k] || {};
-						const ghost = (!n.color || n.color === "white") && n.color2 == null;
-						return [k, n.visibility, ghost, n.bend && n.bend.dir ? n.bend.dir : 0];
-					}).sort();
-				const conns = Object.values(u.fig.connections || {})
-					.map(c => [c.startNoteId, c.endNoteId, c.type || "line", c.ghost ? 1 : 0, c.arrowDirection || "none"]).sort();
-				const sig = JSON.stringify([notes, conns]);
-				if (seen.has(sig)) return;
-				seen.add(sig);
-				list.push({ fig: u.fig, mi: m });
+				if (!u || !u.fig || !Object.keys(u.fig).length || !activeChord) return;
+				const uRoot = chordRootPc(activeChord, keyAtMi ? keyAtMi(activeMi) : null);
+				if (uRoot !== rootPc || normChordQ(activeChord.quality) !== targetQ) return;
+				matches.push({ fig: u.fig, mi: m, sig: figDedupSig(u.fig) });
 			});
 		});
 	}
+	const seen = new Set();
+	const list = [];
+	for (let i = matches.length - 1; i >= 0; i--) {
+		const item = matches[i];
+		if (seen.has(item.sig)) continue;
+		seen.add(item.sig);
+		list.push({ fig: item.fig, mi: item.mi });
+	}
 	return list;
+}
+
+// 空指法图自动带入前方最近同和弦指法（沿用前序生效和弦）；无同和弦历史则回退到最近一张任意指法
+export function findPrevSameChordFig(measures, mi, si, half, chord, keyAtMi, chordKey = null) {
+	const ms = measures || [];
+	const rootPc = chordRootPc(chord, chordKey || (keyAtMi ? keyAtMi(mi) : null));
+	const targetQ = normChordQ(chord?.quality);
+	const curHalf = half ?? 0;
+	let activeChord = null;
+	let activeMi = 0;
+	let found = null;
+	let nearest = null;
+	for (let m = 0; m <= mi && m < ms.length; m++) {
+		const slots = ms[m]?.slots || [];
+		for (let s = 0; s < slots.length; s++) {
+			const units = slots[s].split ? slots[s].split : [slots[s]];
+			for (let h = 0; h < units.length; h++) {
+				if (m === mi && (s > si || (s === si && h >= curHalf))) return found || nearest;
+				const u = units[h];
+				if (u && u.kind === "chord" && u.chord) {
+					activeChord = u.chord;
+					activeMi = m;
+				}
+				if (!u || !u.fig || !Object.keys(u.fig).length) continue;
+				nearest = u.fig;
+				if (rootPc != null && activeChord) {
+					const uRoot = chordRootPc(activeChord, keyAtMi ? keyAtMi(activeMi) : null);
+					if (uRoot === rootPc && normChordQ(activeChord.quality) === targetQ) found = u.fig;
+				}
+			}
+		}
+	}
+	return found || nearest;
 }
 
 

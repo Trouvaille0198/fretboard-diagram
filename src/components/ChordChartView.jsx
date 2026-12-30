@@ -30,13 +30,14 @@ import {
 	keyPcOf,
 	keySpellOf,
 	collectSameChordFigs,
+	findPrevSameChordFig,
 	defaultFigOpts,
 	normalizeFigOpts,
 	repeatToggles,
 	unfoldRepeat,
 	foldRepeat,
 } from "../utils/chordChartModel";
-import { effectiveKeyAt, buildChartLayout } from "../utils/chartSheetLayout";
+import { effectiveKeyAt, buildChartLayout, nearestPrevChordRef } from "../utils/chartSheetLayout";
 import { buildSongClip } from "../utils/chartFrames";
 import { exportMusicXml, importMusicXml } from "../utils/musicxmlChart";
 import { exportChartPng, exportChartPdf } from "../utils/exportChartFile";
@@ -1056,31 +1057,6 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 	const navOpenNow = () => { clearTimeout(navTimerRef.current); setNavOpen(true); };
 	const navCloseSoon = () => { clearTimeout(navTimerRef.current); navTimerRef.current = setTimeout(() => setNavOpen(false), 280); };
 
-	// 空指法图自动带入前同和弦指法
-	const prevSameChordFig = (mi, si, half, chord) => {
-		const rootPc = chord && chord.degree != null ? degreePc(chord.degree, chord.acc || 0, keyAt(mi)) : null;
-		const q = chord?.quality || "";
-		const curPos = si * 2 + (half ?? 0);
-		let found = null, nearest = null;
-		for (let m = 0; m <= mi; m++) {
-			const slots = song.measures[m]?.slots || [];
-			for (let s = 0; s < slots.length; s++) {
-				if (m === mi && s * 2 >= curPos) break;
-				const units = slots[s].split ? slots[s].split : [slots[s]];
-				for (let h = 0; h < units.length; h++) {
-					const u = units[h];
-					if (!u.fig || !Object.keys(u.fig).length) continue;
-					nearest = u.fig;
-					if (rootPc != null && u.kind === "chord" && u.chord) {
-						const uRoot = degreePc(u.chord.degree, u.chord.acc || 0, keyAt(m));
-						if (uRoot === rootPc && (u.chord.quality || "") === q) found = u.fig;
-					}
-				}
-			}
-		}
-		return found || nearest;
-	};
-
 	const editFig = (mi, si, half) => {
 		setPopupOpen(false);
 		setFigTarget({ mi, si, half });
@@ -1281,16 +1257,22 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 			{figTarget != null
 				? (() => {
 						const u = unitAt(figTarget.mi, figTarget.si, figTarget.half);
-						const preFig =
-							!u?.fig || !Object.keys(u.fig).length
-								? prevSameChordFig(figTarget.mi, figTarget.si, figTarget.half, u?.chord)
-								: null;
+						const chordRef =
+							u?.kind === "chord" && u?.chord
+								? { chord: u.chord, mi: figTarget.mi }
+								: nearestPrevChordRef(song.measures, figTarget.mi, figTarget.si, figTarget.half);
+						const effChord = chordRef?.chord ?? null;
+						const effKey = chordRef ? keyAt(chordRef.mi) : keyAt(figTarget.mi);
+						const hasOwnFig = !!(u?.fig && Object.keys(u.fig).length);
+						const preFig = !hasOwnFig
+							? findPrevSameChordFig(song.measures, figTarget.mi, figTarget.si, figTarget.half, effChord, keyAt, effKey)
+							: null;
 						const sameFigs =
-							u?.chord && u.chord.degree != null
+							effChord && effChord.degree != null
 								? collectSameChordFigs(
 										song.measures,
-										degreePc(u.chord.degree, u.chord.acc || 0, keyAt(figTarget.mi)),
-										u.chord.quality === "M" ? "" : u.chord.quality || "",
+										degreePc(effChord.degree, effChord.acc || 0, effKey),
+										effChord.quality === "M" ? "" : effChord.quality || "",
 										keyAt,
 										figTarget
 								  )
@@ -1304,8 +1286,8 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 							>
 								<div className="figbe-box">
 									<FigBoardEditor
-										initialData={u?.fig && Object.keys(u.fig).length ? u.fig : preFig || undefined}
-										chord={u?.chord}
+										initialData={hasOwnFig ? u.fig : preFig || undefined}
+										chord={effChord}
 										viewKey={keyAt(figTarget.mi)}
 										figOpts={figOpts}
 										recentFigs={sameFigs}
@@ -1320,7 +1302,7 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 				  })()
 				: null}
 
-			<div className="cc-build-ver" title={ts.buildVerTip}>v267</div>
+			<div className="cc-build-ver" title={ts.buildVerTip}>v268</div>
 
 			<ChartDialog dialog={dialog} setDialog={setDialog} inputRef={dialogInputRef} ts={ts} />
 			{toast ? <Toast key={toast.key} message={toast.msg} onClose={() => setToast(null)} /> : null}

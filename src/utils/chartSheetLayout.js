@@ -30,8 +30,8 @@ export function effectiveKeyAt(song, mi) {
 	return key;
 }
 
-// 拍上无和弦时的度数基准：向前找最近的一个和弦
-export function nearestPrevChord(measures, mi, si, half) {
+// 拍上无和弦时的度数基准：向前找最近的一个和弦及其所在小节
+export function nearestPrevChordRef(measures, mi, si, half) {
 	const ms = measures || [];
 	for (let m = Math.min(mi, ms.length - 1); m >= 0; m--) {
 		const slots = ms[m]?.slots || [];
@@ -45,11 +45,16 @@ export function nearestPrevChord(measures, mi, si, half) {
 			);
 			for (let h = hStart; h >= 0; h--) {
 				const u = units[h];
-				if (u && u.kind === "chord" && u.chord) return u.chord;
+				if (u && u.kind === "chord" && u.chord) return { chord: u.chord, mi: m };
 			}
 		}
 	}
 	return null;
+}
+
+// 拍上无和弦时的度数基准：向前找最近的一个和弦
+export function nearestPrevChord(measures, mi, si, half) {
+	return nearestPrevChordRef(measures, mi, si, half)?.chord ?? null;
 }
 
 // 简略模式：两拍并一格的配对逻辑（页面与导出完全共用）

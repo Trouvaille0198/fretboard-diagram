@@ -680,6 +680,55 @@ console.log("== chordChartModel：插入一拍（全曲整体后移） ==");
 	};
 	const ms2 = [mk(1, "maj7", mkConn("conn-abc")), mk(1, "maj7", mkConn("conn-xyz"))];
 	A("同和弦收集:内容相同(连线键名不同)去重为一张", collectSameChordFigs(ms2, 0, "maj7", () => KEYC).length === 1);
+
+	// 沿用前序生效和弦：写在 1maj7 后面的空拍/延续拍上的指法图也归属 1maj7，且排除正在编辑的当前拍
+	const { findPrevSameChordFig } = await import("../src/utils/chordChartModel.js");
+	const { nearestPrevChordRef, nearestPrevChord } = await import("../src/utils/chartSheetLayout.js");
+	const emptyWithFig = (fig) => { const m = createMeasure(4); m.slots[0] = { kind: "empty", fig }; return m; };
+	const fD = { "f7-s1": { visibility: "visible" } };
+	const fPre = { "f9-s1": { visibility: "visible" } };
+	const msInherit = [
+		emptyWithFig(fPre),       // m0: 前方无和弦 → 不归属任何和弦
+		mk(1, "maj7", fA),        // m1: 1maj7 + fA
+		emptyWithFig(fB),         // m2: 空拍 + fB（沿用 1maj7）
+		mk(2, "m", fC),           // m3: 2m + fC
+		mk(1, "maj7"),            // m4: 1maj7（无图）
+		emptyWithFig(fD),         // m5: 空拍 + fD（沿用 1maj7）
+	];
+	const inhAll = collectSameChordFigs(msInherit, 0, "maj7", () => KEYC);
+	A("同和弦收集: 沿用前序和弦的空拍指法也纳入并最近在前",
+		inhAll.length === 3 && inhAll[0].mi === 5 && inhAll[1].mi === 2 && inhAll[2].mi === 1);
+	const inhSkip = collectSameChordFigs(msInherit, 0, "maj7", () => KEYC, { mi: 1, si: 0, half: null });
+	A("同和弦收集: skip 跳过和弦拍本身但仍延续生效和弦给后序空拍",
+		inhSkip.length === 2 && inhSkip[0].mi === 5 && inhSkip[1].mi === 2);
+	const inhRef = nearestPrevChordRef(msInherit, 5, 0, null);
+	A("nearestPrevChordRef 返回前序和弦与所在小节",
+		inhRef && inhRef.mi === 4 && inhRef.chord.degree === 1 && inhRef.chord.quality === "maj7"
+		&& nearestPrevChord(msInherit, 5, 0, null) === inhRef.chord);
+	A("findPrevSameChordFig: 空拍沿用 1maj7 优先匹配历史 1maj7 而非更近的 2m",
+		findPrevSameChordFig(msInherit, 5, 0, null, inhRef.chord, () => KEYC, KEYC) === fB);
+	// 显式大三 "M" 与调内大三 "" 归一
+	const msMaj = [mk(1, "M", fA), mk(2, "m", fC), mk(1, "")];
+	A("findPrevSameChordFig: 显式大三 M ≡ 空质量",
+		findPrevSameChordFig(msMaj, 2, 0, null, { degree: 1, acc: 0, quality: "" }, () => KEYC, KEYC) === fA);
+	// 拆分拍 half=1 能看到同一拍 half=0 的图，但 half=0 看不到自己
+	const mSplit = createMeasure(4);
+	mSplit.slots[0] = { split: [
+		{ kind: "chord", chord: { degree: 1, acc: 0, quality: "maj7", bass: null }, fig: fA },
+		{ kind: "empty" },
+	] };
+	A("findPrevSameChordFig: 拆分拍 half=1 命中同拍 half=0",
+		findPrevSameChordFig([mSplit], 0, 0, 1, { degree: 1, acc: 0, quality: "maj7" }, () => KEYC, KEYC) === fA
+		&& findPrevSameChordFig([mSplit], 0, 0, 0, { degree: 1, acc: 0, quality: "maj7" }, () => KEYC, KEYC) === null);
+	// 转调隔离：前序小节的 1maj7（C 调 = Cmaj7）在转调后的 1maj7（D 调 = Dmaj7）空拍里不串号
+	const keyMod = (mi) => (mi >= 2 ? { root: 2, minor: false } : KEYC);
+	const msMod = [mk(1, "maj7", fA), emptyWithFig(fB), mk(1, "maj7"), createMeasure(4)];
+	A("同和弦收集: 转调后空拍不匹配旧调 1maj7 的图",
+		collectSameChordFigs(msMod, 2, "maj7", keyMod).length === 0
+		&& collectSameChordFigs(msMod, 0, "maj7", keyMod).length === 2);
+	const modRef = nearestPrevChordRef(msMod, 3, 0, null);
+	A("findPrevSameChordFig: 转调时按和弦所在小节解析调号",
+		findPrevSameChordFig(msMod, 3, 0, null, modRef.chord, keyMod, keyMod(modRef.mi)) === fB); // 无 Dmaj7 历史时回退 nearest
 }
 
 // ===== 音名拼写：key.enharmonic 升降号切换（D♯/E♭） =====
