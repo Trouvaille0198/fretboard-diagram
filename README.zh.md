@@ -1,6 +1,8 @@
-# 🥝 Fretboard Diagram Creator
+# Fretboard Diagram Creator
 
 <div align="center">
+
+<img src="public/favicon.svg" alt="Fretboard Diagram logo" width="88" height="88"/>
 
 [![React](https://img.shields.io/badge/React-18.2-blue.svg)](https://reactjs.org/)
 [![Vite](https://img.shields.io/badge/Vite-5.0-646CFF.svg)](https://vitejs.dev/)
