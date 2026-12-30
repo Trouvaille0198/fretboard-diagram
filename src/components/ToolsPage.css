@@ -1,0 +1,123 @@
+/* ToolsPage.css —— 工具页（钢琴）；组件私有样式，不进 fretboard.css manifest */
+
+.tools-page {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 22px 16px 40px;
+}
+
+.tools-card {
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-lg);
+    background: var(--app-panel);
+    padding: 18px 18px 20px;
+}
+
+.tools-title {
+    margin: 0 0 4px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--app-text);
+}
+
+.tools-hint {
+    margin: 0 0 14px;
+    font-size: var(--app-fs-sm);
+    color: var(--app-text-soft);
+}
+
+.tools-readout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    margin-bottom: 14px;
+    font-size: var(--app-fs-md);
+    font-weight: 600;
+    color: var(--app-text);
+}
+
+.tools-readout-item em {
+    font-style: normal;
+    font-weight: 400;
+    font-size: var(--app-fs-xs);
+    color: var(--app-text-muted);
+    margin-right: 6px;
+}
+
+/* 窄屏：键保持可按的最小宽度，横向滚动 */
+.tools-piano-scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-bottom: 4px;
+}
+
+.tools-piano {
+    position: relative;
+    display: flex;
+    min-width: 660px;
+    height: 190px;
+    border-radius: var(--app-radius-sm);
+    background: var(--app-bg-secondary);
+    user-select: none;
+}
+
+.tools-key {
+    margin: 0;
+    padding: 0;
+    border: none;
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+}
+
+.tools-key.white {
+    flex: 1 1 0;
+    height: 100%;
+    padding-bottom: 8px;
+    background: #fff;
+    color: #000;
+    border-right: 1px solid #000;
+    border-radius: 0 0 4px 4px;
+}
+
+.tools-key.white:last-of-type {
+    border-right: none;
+}
+
+/* 黑键：left/width 由 JS 按白键数算百分比（动态值内联），落在两个白键的交界上 */
+.tools-key.black {
+    position: absolute;
+    top: 0;
+    height: 60%;
+    padding-bottom: 6px;
+    transform: translateX(-50%);
+    background: #000;
+    color: #fff;
+    border-radius: 0 0 4px 4px;
+    z-index: 2;
+}
+
+.tools-key-label {
+    font-size: 11px;
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.tools-key.black .tools-key-label {
+    font-size: 10px;
+}
+
+.tools-key.white:hover {
+    background: color-mix(in srgb, var(--app-accent) 18%, #fff);
+}
+
+.tools-key.black:hover {
+    background: color-mix(in srgb, var(--app-accent) 45%, #000);
+}
+
+.tools-key.on {
+    background: var(--app-accent);
+    color: #000;
+}

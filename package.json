@@ -7,18 +7,12 @@
         "server": "node server/index.js",
         "build": "vite build",
         "preview": "vite preview",
-        "smoke:core": "node scripts/smoke-core.mjs",
         "smoke:auth": "node scripts/smoke-auth.mjs",
         "smoke:stitch": "node scripts/smoke-stitch.mjs",
-        "smoke:ui": "node scripts/smoke-ui.mjs",
-        "sample:master": "node scripts/sample-master.mjs",
-        "sample:master:browser": "node scripts/sample-master.mjs --browser",
-        "audit:colors": "node scripts/color-audit.mjs",
         "lint:css": "node scripts/lint-css.mjs"
     },
     "dependencies": {
         "better-sqlite3": "^13.0.3",
-        "gifenc": "^1.0.3",
         "lz-string": "^1.4.4",
         "react": "^18.2.0",
         "react-dom": "^18.2.0",

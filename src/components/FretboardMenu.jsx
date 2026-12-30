@@ -42,7 +42,6 @@ export function FretboardMenu({
   stitchUnify,
   setStitchUnify,
   stitchUnifyVisible,
-  setHideDock,
   onReplaceAllTintNotes,
   t,
 }) {

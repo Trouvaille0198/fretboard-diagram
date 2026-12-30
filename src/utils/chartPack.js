@@ -1,7 +1,7 @@
 // 和弦谱工程文件（.fbchart）：紧凑 JSON + lz-string 压缩
 //
 // 为什么需要它：MusicXML 是通用记谱交换格式，装不下本应用私有的谱面状态——记谱形式、
-// 等音偏好、每行小节数、动图色系、小节标色、休止/延音、节奏型记号、每和弦配图、
+// 等音偏好、每行小节数、色系、小节标色、休止/延音、节奏型记号、每和弦配图、
 // 同级数质量记忆。这些走 MusicXML 必然丢失（实测丢 10 类字段）。
 // 这里用短键 + tag 编码把它们全带上，再 lz-string 压一遍：
 // 实测 32 小节满谱（128 个和弦单位 + 6 张配图）原始 JSON 17 KB → 打包后约 1.8 KB，
@@ -16,13 +16,12 @@
 //   0=空 | 1=休止 | 2=延音 | 3=和弦 | 4=反拍拆分
 //   和弦 [3, degree, acc, quality, bass, rhythm, image, fig]，尾部空值裁掉
 //   bass：无→0；acc=0→度数数字；带变音→[度数, acc]
-//   image：{kind:'board',frame}→["b",frame]；{kind:'clip',id}→["c",id]
+//   image：{kind:'board',frame}→["b",frame]（旧包里的动图配图 ["c",id] 解码时丢弃）
 //   fig：拍级黑点指法图→["f",frame]（形状不合帧规范时原样 raw 带走）
 // 和弦若带非规范字段，退化为 [3,"raw",原对象] 原样保存，保证不丢东西。
 
 import LZString from "lz-string";
 import { createSong, newChartId, newMeasureId, normalizeFigOpts, keySpellOf } from "./chordChartModel.js";
-import { loadClips } from "./clipModel.js";
 import { getT, fmt } from "../i18n/getT.js";
 
 const PREFIX = "fretboard-chart";
@@ -52,17 +51,16 @@ function decodeBass(v) {
 }
 
 function encodeImage(img) {
-	if (!img) return null;
-	if (img.kind === "clip") return ["c", img.id ?? null];
+	if (!img || img.kind !== "board") return null;
 	return ["b", encodeFrame(img.frame ?? null)];
 }
 
 function decodeImage(v) {
-	if (!v) return undefined;
-	return v[0] === "c" ? { kind: "clip", id: v[1] } : { kind: "board", frame: decodeFrame(v[1]) };
+	if (!v || v[0] !== "b") return undefined;
+	return { kind: "board", frame: decodeFrame(v[1]) };
 }
 
-// ---------- 配图帧 / 动图 clip 的紧凑编码 ----------
+// ---------- 配图帧的紧凑编码 ----------
 // 帧的形状（captureBoard / voicingFrame 产物）：
 //   { data: { noteId: {type,color,color2,visibility} }, startFret, endFret,
 //     enharmonic, displayMode, rootNote, visibility, frameTint }
@@ -72,10 +70,6 @@ const isRaw = (v) => Array.isArray(v) && v[0] === 1;
 
 const FRAME_KEYS = ["data", "startFret", "endFret", "enharmonic", "displayMode", "rootNote", "visibility", "frameTint"];
 const NOTE_KEYS = ["type", "color", "color2", "visibility"];
-const CLIP_KEYS = ["id", "name", "createdAt", "frames", "transitions"];
-const CLIP_SLOT_KEYS = ["i", "n", "c", "f", "x"];
-const TRANS_KEYS = ["technique", "pairs"];
-const PAIR_KEYS = ["from", "to", "technique"];
 
 const encColor = (c) => (c == null ? 0 : [c.name ?? null, c.custom ?? null]);
 const decColor = (v) => (v === 0 || v == null ? null : { name: v[0] ?? undefined, custom: v[1] });
@@ -132,58 +126,6 @@ function decodeFrame(v) {
 	}
 	if (v.t) { const c = decColor(v.t); if (c) f.frameTint = c; }
 	return f;
-}
-
-function encodeTrans(tr) {
-	if (!tr || typeof tr !== "object") return [1, tr];
-	if (!Object.keys(tr).every(k => TRANS_KEYS.includes(k))) return [1, tr];
-	if (!(tr.pairs || []).every(p => p && Object.keys(p).every(k => PAIR_KEYS.includes(k)))) return [1, tr];
-	return [tr.technique ?? 0, (tr.pairs || []).map(p => [p.from, p.to, p.technique ?? 0])];
-}
-
-function decodeTrans(v) {
-	if (isRaw(v)) return v[1];
-	return {
-		technique: v[0] === 0 ? null : v[0],
-		pairs: (v[1] || []).map(p => ({ from: p[0], to: p[1], technique: p[2] === 0 ? null : p[2] }))
-	};
-}
-
-// clip 顶层未知键原样带上（已确保不与保留短键撞名，撞名则整体 raw）
-function encodeClip(clip) {
-	if (!clip || typeof clip !== "object") return [1, clip];
-	const unknown = Object.keys(clip).filter(k => !CLIP_KEYS.includes(k));
-	if (unknown.some(k => CLIP_SLOT_KEYS.includes(k))) return [1, clip];
-	const frames = (clip.frames || []).map(encodeFrame);
-	if (frames.some(isRaw)) return [1, clip];
-	const trans = (clip.transitions || []).map(encodeTrans);
-	if (trans.some(isRaw)) return [1, clip];
-	const o = { i: clip.id, f: frames, x: trans };
-	if (clip.name != null) o.n = clip.name;
-	if (clip.createdAt != null) o.c = clip.createdAt;
-	for (const k of unknown) o[k] = clip[k];
-	return o;
-}
-
-function decodeClip(v) {
-	if (isRaw(v)) return v[1];
-	// 键顺序按应用写 clip 的形状来（id,name,createdAt,frames,transitions）：字节级往返稳定
-	const c = { id: v.i };
-	if (v.n != null) c.name = v.n;
-	if (v.c != null) c.createdAt = v.c;
-	c.frames = (v.f || []).map(decodeFrame);
-	c.transitions = (v.x || []).map(decodeTrans);
-	for (const k of Object.keys(v)) if (!CLIP_SLOT_KEYS.includes(k)) c[k] = v[k];
-	return c;
-}
-
-// 谱内引用到的所有动图（去重，按引用顺序）：不内嵌它们，跨机器导入就是悬空引用
-function collectClipIds(song) {
-	const ids = [];
-	song.measures?.forEach(m => m.slots?.forEach(sl => (sl.split || [sl]).forEach(u => {
-		if (u.image?.kind === "clip" && u.image.id && !ids.includes(u.image.id)) ids.push(u.image.id);
-	})));
-	return ids;
 }
 
 function encodeChord(chord) {
@@ -252,7 +194,7 @@ function encodeMeasure(m) {
 	return o;
 }
 
-export function compactChart(song, { clips } = {}) {
+export function compactChart(song) {
 	const o = {
 		v: VERSION,
 		n: song.name || "",
@@ -270,14 +212,6 @@ export function compactChart(song, { clips } = {}) {
 	if (song.figOpts) o.fo = song.figOpts; // 和弦图展示设置每谱一份,随谱走
 	if (song.key?.letter != null) o.ka = [song.key.letter, song.key.acc ?? 0]; // 调的拼写（Gb vs F♯）
 	if (song.id) o.id = song.id;
-	// 动图配图连帧数据一起带上（file:// 里只存 id 的话，换台机器图就没了）
-	const ids = collectClipIds(song);
-	if (ids.length) {
-		// Node/测试环境没有 localStorage：没有存储就没有 clip 池，引用保持原样
-		const pool = clips ?? (typeof localStorage !== "undefined" ? loadClips() : []);
-		const used = ids.map(id => pool.find(c => c.id === id)).filter(Boolean);
-		if (used.length) o.cl = used.map(encodeClip);
-	}
 	return o;
 }
 
@@ -295,10 +229,10 @@ function decodeUnit(v) {
 		kind: "chord",
 		chord: { degree: v[1], acc: v[2] || 0, quality: v[3] || "", bass: decodeBass(v[4]) }
 	};
-	// 位置无关的 extras：字符串=节奏型，["b"/"c",..]=动图配图，{f:..}=拍级指法图，纯字符串数组=变化音
+	// 位置无关的 extras：字符串=节奏型，["b",..]=板面配图，{f:..}=拍级指法图，纯字符串数组=变化音
 	for (const extra of v.slice(5)) {
 		if (typeof extra === "string") u.rhythm = extra;
-		else if (Array.isArray(extra) && (extra[0] === "b" || extra[0] === "c")) u.image = decodeImage(extra);
+		else if (Array.isArray(extra) && (extra[0] === "b" || extra[0] === "c")) { const img = decodeImage(extra); if (img) u.image = img; }
 		else if (extra && typeof extra === "object" && !Array.isArray(extra) && "f" in extra) u.fig = decodeFrame(extra.f);
 		else if (Array.isArray(extra)) u.chord.alt = extra.filter(t => typeof t === "string");
 	}
@@ -381,8 +315,8 @@ export function expandChart(o) {
 // ---------- 对外：打包 / 解包 ----------
 
 // 打包成可存文件、可贴聊天的文本（前缀 + base64，base64 比 URI 码更省字节）
-export function packChart(song, opts) {
-	const json = JSON.stringify(compactChart(song, opts));
+export function packChart(song) {
+	const json = JSON.stringify(compactChart(song));
 	return `${PREFIX}:${VERSION}:${LZString.compressToBase64(json)}`;
 }
 
@@ -403,7 +337,7 @@ export function isChartPack(text) {
 // ---------- 批量工程包（列表页勾选批量导出/导入） ----------
 
 // 多首打一个文件：外壳是明识别 JSON，charts 每项 = 单首完整工程文本（packChart 输出，
-// 带前缀、内嵌动图帧）——单首的一切保证原样继承，导入端逐首走 unpackChartBundle 即可
+// 带前缀）——单首的一切保证原样继承，导入端逐首走 unpackChartBundle 即可
 export function packChartsBundle(songs) {
 	return JSON.stringify({ v: 1, kind: "fretboard-charts", charts: (songs || []).map(s => packChart(s)) });
 }
@@ -414,15 +348,14 @@ export function isChartsBundle(text) {
 	try { const o = JSON.parse(s); return o?.kind === "fretboard-charts" && Array.isArray(o.charts); } catch (e) { return false; }
 }
 
-// 解批量包：[{song, clips}, ...]（clips 由调用方逐首落回本机）
+// 解批量包：[{song}, ...]
 export function unpackChartsBundle(text) {
 	const o = JSON.parse(String(text || "").trim());
 	if (!o || o.kind !== "fretboard-charts" || !Array.isArray(o.charts)) throw new Error(getT().utils.packNotBundle);
 	return o.charts.map(t => unpackChartBundle(t));
 }
 
-// 解包：同时接受 工程文件文本 / 分享码 / 裸紧凑 JSON。
-// 返回 { song, clips }：clips 是文件里内嵌的动图（含全部帧数据），由调用方落回本机存储。
+// 解包：同时接受 工程文件文本 / 分享码 / 裸紧凑 JSON。返回 { song }
 export function unpackChartBundle(text) {
 	const t = getT();
 	const s = String(text || "").trim();
@@ -443,12 +376,10 @@ export function unpackChartBundle(text) {
 	} catch (e) {
 		throw new Error(t.utils.packCorrupt);
 	}
-	const song = expandChart(obj);
-	const clips = Array.isArray(obj.cl) ? obj.cl.map(decodeClip) : [];
-	return { song, clips };
+	return { song: expandChart(obj) };
 }
 
-// 只要歌体（旧入口，兼容）；需要内嵌动图时用 unpackChartBundle
+// 只要歌体（旧入口，兼容）
 export function unpackChart(text) {
 	return unpackChartBundle(text).song;
 }

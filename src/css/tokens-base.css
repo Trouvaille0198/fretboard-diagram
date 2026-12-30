@@ -81,8 +81,6 @@
        段位约定：十位=页内浮层 | 百位=菜单/吸顶 | 千位=chrome·遮罩 | 万位=模态顶层 */
     /* —— 十位：页内浮层 —— */
     --z-popover-tint: 30;          /* 移动端着色弹出面板 */
-    --z-export-veil: 40;           /* 动效工具条导出菜单遮罩 */
-    --z-export-menu: 41;
     --z-popover-tint-parent: 50;   /* 其父级菜单容器 */
     --z-panel-float: 60;           /* 页内浮动设置面板/下拉 */
     --z-panel-settings: 70;
@@ -97,7 +95,6 @@
     --z-build-ver: 901;
     --z-stage-float: 904;
     --z-stage-fab: 905;
-    --z-dock-toggle: 999;
     --z-dock: 1000;
     --z-chrome: 1100;              /* 主题/语言开关、dock */
     --z-stitch-dock: 1180;
@@ -181,17 +178,6 @@ html[data-theme="light"] #app {
         radial-gradient(ellipse 50% 40% at 100% 8%, rgba(90, 160, 220, 0.09) 0%, transparent 55%),
         radial-gradient(ellipse 70% 60% at 88% 100%, rgba(70, 150, 200, 0.06) 0%, transparent 58%),
         linear-gradient(180deg, #eef2f7 0%, #f5f8fc 100%);
-}
-
-html[data-theme="light"] .title-header h1 {
-    background: linear-gradient(135deg, #1a2a36 0%, rgba(26, 42, 54, 0.60) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-}
-
-html[data-theme="light"] .title-header .datetime {
-    color: color-mix(in srgb, var(--app-text) 68%, transparent);
 }
 
 html[data-theme="light"] .menu-left,
@@ -381,40 +367,6 @@ main {
     transition: margin-left 0.3s ease;
 }
 
-/* Title header */
-.title-header {
-    width: min(100%, 680px);
-    min-height: auto;
-    padding: 8px 0 10px;
-    margin: 18px 0 10px;
-    text-align: center;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.title-header-inner {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-}
-
-.title-header h1 {
-    margin: 0;
-    font-size: clamp(24px, 3vw, 32px);
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    line-height: 1.2;
-    padding-bottom: 0.06em;
-    background: linear-gradient(135deg, var(--app-text) 0%, rgba(232, 239, 244, 0.70) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-}
-
 /* 主题切换开关 - 固定右上角 */
 .theme-switch {
     position: fixed;
@@ -520,31 +472,6 @@ main {
     align-items: center;
     gap: 10px;
     z-index: var(--z-dock);
-}
-
-.title-header .datetime {
-    font-size: var(--app-fs-lg);
-    color: var(--app-text-soft);
-}
-
-.title-header .selected-state-name {
-    margin-top: 4px;
-    font-size: var(--app-fs-md);
-    color: var(--app-success);
-    font-weight: 600;
-    padding: 6px 14px;
-    border-radius: var(--app-radius-pill);
-    border: 1px solid color-mix(in srgb, var(--app-success) 28%, transparent);
-    background: color-mix(in srgb, var(--app-success) 10%, transparent);
-    display: inline-block;
-    cursor: help;
-    transition: all 0.2s ease;
-}
-
-.title-header .selected-state-name:hover {
-    background: color-mix(in srgb, var(--app-success) 16%, transparent);
-    border-color: color-mix(in srgb, var(--app-success) 42%, transparent);
-    /* hover 不上浮：overflow 容器会裁顶 */
 }
 
 /* Fretboard diagram */

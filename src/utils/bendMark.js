@@ -14,7 +14,7 @@ export function stringIndexOf(noteId) {
 	return m ? parseInt(m[1], 10) : null;
 }
 
-// 合法推弦方向（与动图 bd 一致：s0=1弦在顶无上邻只能往 +1 推，s5=6弦在底只能往 -1 推）
+// 合法推弦方向（s0=1弦在顶无上邻只能往 +1 推，s5=6弦在底只能往 -1 推）
 export function validBendDirs(stringIndex) {
 	const s = Number(stringIndex);
 	if (s === 0) return [1];

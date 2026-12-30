@@ -3,14 +3,13 @@ import { createPortal } from "react-dom";
 import { useLanguage, fmt, zh } from "../i18n";
 import { LoginModal } from "./LoginModal";
 import { Toast } from "./Toast";
-import { authUser, logout, onAuthChange, pullCloudCharts, mergeClipsToCloud, subscribeCloud } from "../utils/authModel";
+import { authUser, logout, onAuthChange, pullCloudCharts, subscribeCloud } from "../utils/authModel";
 import { loadCharts, persistCharts, saveCharts, diffCharts, toLocalCopy, LOCAL_SUFFIX } from "../utils/chordChartModel";
-import { loadClips, persistClips } from "../utils/clipModel";
 import { onSyncStatus, pullAll, flushOutbox, resetCursors, forgetQueued, outboxPending } from "../utils/syncEngine";
 import { trashPut } from "../utils/trashModel.js";
 
-// 顶部导航（8pu 式）：logo + 三模式文字 tab + 右侧主题/语言，常驻所有页面
-// mode: 'normal' | 'dynamic' | 'chords'
+// 顶部导航（8pu 式）：模式文字 tab + 右侧主题/语言，常驻所有页面
+// mode: 'normal' | 'chords' | 'tools'
 export function TopNav({ mode }) {
 	const { t, toggleLang } = useLanguage();
 	const tr = t?.rail ?? zh.rail;
@@ -66,7 +65,6 @@ export function TopNav({ mode }) {
 			pullAll()
 				.then(() => {
 					window.dispatchEvent(new CustomEvent("fretboard:charts-synced"));
-					window.dispatchEvent(new CustomEvent("fretboard:clips-synced"));
 				})
 				.catch(() => { /* 下次广播再试 */ });
 		}, (d) => {
@@ -75,11 +73,6 @@ export function TopNav({ mode }) {
 				const removed = loadCharts().find(c => c.id === d.id);
 				if (removed) trashPut("charts", removed);
 				persistCharts(loadCharts().filter(c => c.id !== d.id));
-			}
-			if (d.table === "clips") {
-				const removed = loadClips().find(c => c.id === d.id);
-				if (removed) trashPut("clips", removed);
-				persistClips(loadClips().filter(c => c.id !== d.id));
 			}
 			window.dispatchEvent(new CustomEvent("fretboard:charts-deleted", { detail: d }));
 		});
@@ -101,12 +94,8 @@ export function TopNav({ mode }) {
 	// 对账：谱子 = 云端全量 + 本地与云端的差异（按 id + 内容哈希，见 diffCharts）。没有差异 → 直接以云端为准落地；
 	// 有差异 → 弹窗让用户决定：保留为本地副本（另存新谱 + 名字加「（本地）」+ 照常上传）或以云端为准（本地版进回收站）。
 	// 旧做法两头都粗：「并入」= 本机整体覆盖云端（旧设备会把新版本盖掉），「不并入」= 云端整体覆盖本地（本地独有的只剩隐藏备份）
-	// 动图堆不询问：按版本号合并（同 id 新者胜）
 	const reconcileOnLogin = (user) => {
 		resetCursors(); // 新账号从零开始增量对齐
-		mergeClipsToCloud(loadClips())
-			.then(clips => { persistClips(clips); window.dispatchEvent(new CustomEvent("fretboard:clips-synced")); })
-			.catch(() => { /* 服务端不可达：保持本地，下次登录再处理 */ });
 		pullCloudCharts()
 			.then(cloud => {
 				const locals = loadCharts();
@@ -168,17 +157,12 @@ export function TopNav({ mode }) {
 
 	const items = [
 		{ id: "normal", label: tr.normal, route: "#/" },
-		{ id: "dynamic", label: tr.dynamic, route: "#/dynamic" },
-		{ id: "chords", label: tr.chords, route: "#/chords" }
+		{ id: "chords", label: tr.chords, route: "#/chords" },
+		{ id: "tools", label: tr.tools, route: "#/tools" }
 	];
 
 	const go = (item) => {
 		if (item.id === mode) return;
-		if (item.id === "dynamic" && mode === "normal") {
-			// 普通页 → 动图：走 Fretboard 的既有交接（携带当前板面，等价于 Q）
-			window.dispatchEvent(new CustomEvent("fretboard:goto-dynamic"));
-			return;
-		}
 		window.location.hash = item.route;
 	};
 

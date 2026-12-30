@@ -43,7 +43,7 @@ export function nextConnectionColor(conn, startData, endData) {
 }
 
 // 音符是否为"实音"（板上真正点亮的端点）：visible/selected 且带一二级颜色。
-// 与动图内核 isNoteActive 同语义；空音符（无色圆圈）返回 false——半音划音的幽灵起点
+// 空音符（无色圆圈）返回 false——半音划音的幽灵起点
 export function isSolidNoteData(noteData, globalVisibility) {
     if (!noteData || typeof noteData !== 'object') return false;
     const vis = noteData.visibility || globalVisibility;

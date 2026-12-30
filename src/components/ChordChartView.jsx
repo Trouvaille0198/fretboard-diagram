@@ -38,12 +38,10 @@ import {
 	foldRepeat,
 } from "../utils/chordChartModel";
 import { effectiveKeyAt, buildChartLayout, nearestPrevChordRef } from "../utils/chartSheetLayout";
-import { buildSongClip } from "../utils/chartFrames";
 import { exportMusicXml, importMusicXml } from "../utils/musicxmlChart";
 import { exportChartPng, exportChartPdf } from "../utils/exportChartFile";
 import { packChart, unpackChartBundle, chartShareCode, isChartPack } from "../utils/chartPack";
 import { createShareLink } from "../utils/shareModel";
-import { saveClip } from "../utils/clipModel";
 
 const QUALITY_KEYS = { m: "m", 7: "7", M: "maj7", 6: "6", 9: "9", s: "sus4", d: "dim", a: "aug" };
 
@@ -60,7 +58,7 @@ function downloadText(text, name, mime) {
 }
 
 // 和弦谱页编排器：工具栏 + 统一谱面 ChartSheet + 键盘/复制/和弦弹层/指法图弹窗/持久化同步
-export function ChordChartView({ songId, sharedSong, sharedClips }) {
+export function ChordChartView({ songId, sharedSong }) {
 	const { t } = useLanguage();
 	const ts = t?.chords ?? zh.chords;
 	const shared = !!sharedSong;
@@ -836,7 +834,7 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 		return () => window.removeEventListener("keydown", onKey);
 	});
 
-	// ============ 导入导出 / 分享 / 动图 / 曲目管理 ============
+	// ============ 导入导出 / 分享 / 曲目管理 ============
 	const scoreDisplay = editing ? "degree" : previewDisplay;
 
 	const doExportChart = () => {
@@ -927,7 +925,6 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 	};
 
 	const adoptShared = () => {
-		(sharedClips || []).forEach((c) => { try { saveClip(c); } catch (e) { /* 忽略 */ } });
 		const saved = saveChart(song);
 		showToast(fmt(ts.sharedSaved, { n: saved.name || "" }));
 		window.location.hash = "#/chords?id=" + saved.id;
@@ -943,10 +940,9 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 		if (window.location.hash !== "#/chords?id=" + saved.id) window.location.hash = "#/chords?id=" + saved.id;
 	};
 
-	const handlePackImport = (imported, clips) => {
-		const restoreClips = () => (clips || []).forEach((c) => saveClip(c));
+	const handlePackImport = (imported) => {
 		const clash = charts.find((c) => c.id === imported.id);
-		if (!clash) { restoreClips(); adoptImported(imported); showToast(ts.importedPack); return; }
+		if (!clash) { adoptImported(imported); showToast(ts.importedPack); return; }
 		setDialog({
 			type: "choose",
 			title: ts.importConflict,
@@ -956,13 +952,12 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 					label: ts.overwrite,
 					danger: true,
 					onPick: () => {
-						restoreClips();
 						saveChart({ ...imported, id: clash.id });
 						adoptImported({ ...imported, id: clash.id });
 						showToast(ts.overwrote);
 					},
 				},
-				{ label: ts.importAsNew, onPick: () => { restoreClips(); adoptImported(imported); showToast(ts.importedPack); } },
+				{ label: ts.importAsNew, onPick: () => { adoptImported(imported); showToast(ts.importedPack); } },
 			],
 		});
 	};
@@ -976,8 +971,8 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 			const text = String(reader.result);
 			try {
 				if (isChartPack(text)) {
-					const { song: packed, clips } = unpackChartBundle(text);
-					handlePackImport(packed, clips);
+					const { song: packed } = unpackChartBundle(text);
+					handlePackImport(packed);
 					return;
 				}
 				const imported = importMusicXml(text, file.name.replace(/\.musicxml$|\.xml$/i, ""));
@@ -1002,8 +997,8 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 				const code = String(v || "").trim();
 				if (!code) return;
 				try {
-					const { song: packed, clips } = unpackChartBundle(code);
-					handlePackImport(packed, clips);
+					const { song: packed } = unpackChartBundle(code);
+					handlePackImport(packed);
 				} catch (err) {
 					setDialog({ type: "alert", title: ts.importCode, text: err.message });
 				}
@@ -1038,13 +1033,6 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 				showToast(fmt(ts.deleted, { n: target.name || "" }));
 			},
 		});
-	};
-
-	const makeClip = () => {
-		const built = buildSongClip(song, keyAtFn);
-		if (!built) { setDialog({ type: "alert", title: ts.makeClip, text: ts.noChords }); return; }
-		saveClip(built.clip);
-		window.location.hash = `#/dynamic?c=${built.clip.id}`;
 	};
 
 	const sections = song.measures.map((m, mi) => ({ mi, name: m.section })).filter((s) => s.name);
@@ -1192,7 +1180,6 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 				onSetTimeSig={setTimeSig}
 				onAddRow={addRow}
 				onAdoptShared={adoptShared}
-				onMakeClip={makeClip}
 				onNewSong={newSong}
 				onRemoveSong={() => removeChartById(song.id)}
 				onExportChart={doExportChart}
@@ -1302,7 +1289,7 @@ export function ChordChartView({ songId, sharedSong, sharedClips }) {
 				  })()
 				: null}
 
-			<div className="cc-build-ver" title={ts.buildVerTip}>v268</div>
+			<div className="cc-build-ver" title={ts.buildVerTip}>v269</div>
 
 			<ChartDialog dialog={dialog} setDialog={setDialog} inputRef={dialogInputRef} ts={ts} />
 			{toast ? <Toast key={toast.key} message={toast.msg} onClose={() => setToast(null)} /> : null}

@@ -40,7 +40,6 @@ export function ChartToolbar({
 	onSetTimeSig,
 	onAddRow,
 	onAdoptShared,
-	onMakeClip,
 	onNewSong,
 	onRemoveSong,
 	onExportChart,
@@ -261,9 +260,6 @@ export function ChartToolbar({
 								</button>
 								{menuOpen ? (
 									<div className="cc-menu" onClick={() => setMenuOpen(false)}>
-										<button className="cc-menu-item" onClick={() => { setMenuOpen(false); onMakeClip(); }}>
-											🎬 {ts.makeClip}
-										</button>
 										<button className="cc-menu-item" onClick={onGoSongList}>
 											{ts.songsTitle}…
 										</button>

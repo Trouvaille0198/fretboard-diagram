@@ -1,13 +1,10 @@
-import React, { useMemo, useRef, useCallback, useState, useEffect } from 'react';
+import React, { useMemo, useRef, useCallback } from 'react';
 import { FretboardSVG } from './FretboardSVG';
 import { generateNotes, computeNoteName, computeNoteIndex, generateFretPath, generateStringPath, generateMarkers, getNotePosition, boardGeometry } from '../utils/fretboardCalculations';
 import { inlineCSS, noteToSolfege } from '../utils';
-import { resolveNoteVisualStyle, CANVAS_COLORS } from '../colorConfig';
-import { chordDisplay } from '../utils/songStructure';
-import { describeTransition, sampleTransition, elsToSvgString } from '../utils/transitionAnimator';
+import { CANVAS_COLORS } from '../colorConfig';
 import { LanguageProvider } from '../i18n';
 import { getT } from '../i18n/getT.js';
-import { createPortal } from 'react-dom';
 
 const noOp = () => {};
 
@@ -120,62 +117,7 @@ export const ScoreBoard = React.memo(function ScoreBoard({ snapshot, options }) 
 	&& prev.options?.includeMarkers === next.options?.includeMarkers
 	&& prev.options?.showNotes === next.options?.showNotes);
 
-// 帧间转移特效：退出的音淡出、进入的音扩散环（可琶音错开）、同弦转移光点移动
-// sl 画滑线，h/p 急促缓动 + 字母，hp 往返 + 瞬时音闪环；与导出动图共用 transitionAnimator 内核
-export function TransitionFx({ prevState, nextState, spec, durationMs = 300, width, height, className, portalTo }) {
-  const geo = boardGeometry(nextState.startFret, nextState.endFret);
-  const desc = useMemo(
-    () => describeTransition(prevState, nextState, spec || { technique: null, pairs: [] }),
-    [prevState, nextState, spec]
-  );
-  const [t, setT] = useState(0);
-  const startRef = useRef(null);
-
-  useEffect(() => {
-    startRef.current = null;
-    setT(0);
-    let raf = 0;
-    const dur = Math.max(1, durationMs);
-    const tick = now => {
-      if (startRef.current === null) startRef.current = now;
-      const p = Math.min(1, (now - startRef.current) / dur);
-      setT(p);
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    // 硬性寿命兜底：rAF 可能被同刻状态切换的 remount 取消在半途（冻结涟漪的根因），
-    // 到期定时器强制 t=1（完成态=空元素），任何 fx 都不允许超过自己的时长存活
-    const kill = setTimeout(() => { cancelAnimationFrame(raf); setT(1); }, dur + 80);
-    return () => { cancelAnimationFrame(raf); clearTimeout(kill); };
-  }, [desc, durationMs]);
-
-  const els = useMemo(() => sampleTransition(desc, t, durationMs), [desc, t, durationMs]);
-  const body = useMemo(
-    () => elsToSvgString(els, `${geo.svgViewBoxX} ${geo.svgViewBoxY} ${geo.svgViewBoxWidth} ${geo.svgViewBoxHeight}`, { noteStyle: resolveNoteVisualStyle() }).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, ''),
-    [els, geo]
-  );
-
-  // portal 模式：直接渲染进主板 <svg> 内部，与板同坐标系，天然零偏移
-  if (portalTo) {
-    return createPortal(
-      <g className="stage-fx-layer" dangerouslySetInnerHTML={{ __html: body }} />,
-      portalTo
-    );
-  }
-
-  return (
-    <svg
-      className={className || 'score-fx'}
-      width={width}
-      height={height}
-      viewBox={`${geo.svgViewBoxX} ${geo.svgViewBoxY} ${geo.svgViewBoxWidth} ${geo.svgViewBoxHeight}`}
-      preserveAspectRatio="xMidYMid meet"
-      dangerouslySetInnerHTML={{ __html: body }}
-    />
-  );
-}
-
-// 离屏渲染一帧板面 → 独立样式的 HTMLImageElement（动图导出用）
+// 离屏渲染一帧板面 → 独立样式的 HTMLImageElement（拼接区导出用）
 export async function renderBoardImage(state, width, options = {}) {
   const { createRoot } = await import('react-dom/client');
   const host = document.createElement('div');
@@ -185,7 +127,7 @@ export async function renderBoardImage(state, width, options = {}) {
   root.render(<LanguageProvider><ScoreBoard snapshot={{ state }} options={options} /></LanguageProvider>);
   // 轮询等待 SVG 真正渲染完成（React 18 createRoot 异步 commit；固定等待会有竞态导致空板）。
   // 空板（showNotes 关=无暗圆网格且 0 激活音）没有 g.note 可等：计数连续稳定即视为落定，
-  // 否则每张空板都会白等满 2000ms 上限（动图导出慢的元凶之一）
+  // 否则每张空板都会白等满 2000ms 上限（拼接导出慢的元凶之一）
   const t0 = Date.now();
   let lastCount = -1, stableTicks = 0;
   while (Date.now() - t0 < 2000) {

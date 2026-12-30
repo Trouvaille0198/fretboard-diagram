@@ -106,7 +106,7 @@ export function expandSong(song) {
 // 事件 = { mi, si, half, type:'chord'|'rest', chord?, rhythm?, beats }
 // 遍次取自 expandWithPass（引擎的实际演奏遍次）。
 // 第 2 遍起，带 alt2（收起反复时挂上的「第 2 遍替代」）的拍改用替代内容：收起态谱面只展示第 1 遍，
-// 播放 / 动图仍按每一遍自己标注的内容走
+// 播放仍按每一遍自己标注的内容走
 export function buildEvents(song) {
 	const events = [];
 	const seq = expandWithPass(song);

@@ -4,7 +4,6 @@ import { ChartListPanel } from "./ChartListPanel";
 import { loadCharts, saveChart, saveCharts, deleteChart, createSong, uploadChart } from "../utils/chordChartModel";
 import { packChart, packChartsBundle, unpackChartBundle, unpackChartsBundle, isChartPack, isChartsBundle } from "../utils/chartPack";
 import { importMusicXml } from "../utils/musicxmlChart";
-import { saveClip } from "../utils/clipModel";
 import { trashList, trashPullCloud, trashRestoreCloud, trashPurgeCloud, trashClear, trashRemove, trashDaysLeft, TRASH_TTL_DAYS } from "../utils/trashModel";
 import { authUser } from "../utils/authModel";
 import { Toast } from "./Toast";
@@ -22,6 +21,8 @@ export function ChartListPage() {
 	const showToast = (msg) => setToast({ msg, key: Date.now() });
 	const [trashOpen, setTrashOpen] = useState(false);
 	const [trashItems, setTrashItems] = useState([]);
+	// 只展示曲目：旧数据里可能残留动图回收条目（已无还原入口），「清空回收站」仍会一并清掉
+	const trashShown = trashItems.filter(e => e.tbl === "charts");
 
 	// 回收站：打开时先读本地，登录用户再拉云端合并（云端是权威副本）
 	const openTrash = async () => {
@@ -32,8 +33,7 @@ export function ChartListPage() {
 	// 还原：云端先写回（清墓碑，否则本地的重新保存会被拦），再落本地
 	const restoreTrashItem = async (entry) => {
 		try { if (authUser()) await trashRestoreCloud(entry.tbl, entry.id); } catch (e) { /* 云端失败：本地照样还原 */ }
-		if (entry.tbl === "charts") saveChart(entry.item);
-		else saveClip(entry.item);
+		saveChart(entry.item);
 		trashRemove(entry.tbl, entry.id);
 		setTrashItems(trashList());
 		refresh();
@@ -186,9 +186,8 @@ export function ChartListPage() {
 		showToast(fmt(ts.batchExported, { n: targets.length }));
 	};
 
-	// 导入完成后的公共路径：落盘（含内嵌动图）→ 进编辑页
-	const adoptImported = (imported, clips) => {
-		(clips || []).forEach(c => saveClip(c));
+	// 导入完成后的公共路径：落盘 → 进编辑页
+	const adoptImported = (imported) => {
 		const saved = saveChart(imported);
 		refresh();
 		enter(saved.id);
@@ -205,21 +204,20 @@ export function ChartListPage() {
 				if (isChartsBundle(text)) {
 					// 批量工程包：整批一次落盘（逐首 saveChart 会把全库 JSON 写 N 遍，大库直接爆配额），留在列表页
 					const items = unpackChartsBundle(text);
-					items.forEach(({ clips }) => (clips || []).forEach(c => saveClip(c)));
 					saveCharts(items.map(x => x.song));
 					refresh();
 					showToast(fmt(ts.importedN, { n: items.length }));
 					return;
 				}
 				if (isChartPack(text)) {
-					const { song: imported, clips } = unpackChartBundle(text);
-					adoptImported(imported, clips);
+					const { song: imported } = unpackChartBundle(text);
+					adoptImported(imported);
 					showToast(ts.importedPack);
 					return;
 				}
 				const imported = importMusicXml(text, file.name.replace(/\.musicxml$|\.xml$/i, ""));
 				if (!imported) throw new Error(ts.importFail);
-				adoptImported(imported, []);
+				adoptImported(imported);
 				setDialog({ type: "alert", title: ts.importTitle, text: ts.importXmlWarn });
 			} catch (err) {
 				setDialog({ type: "alert", title: ts.importTitle, text: `${ts.importFailShort}：${err.message}` });
@@ -230,8 +228,8 @@ export function ChartListPage() {
 
 	const importCode = (code) => {
 		try {
-			const { song: imported, clips } = unpackChartBundle(code);
-			adoptImported(imported, clips);
+			const { song: imported } = unpackChartBundle(code);
+			adoptImported(imported);
 			showToast(ts.importedPack);
 		} catch (err) {
 			setDialog({ type: "alert", title: ts.importCode, text: err.message });
@@ -274,13 +272,13 @@ export function ChartListPage() {
 							<button className="cc-modal-x" onClick={() => setTrashOpen(false)}>✕</button>
 						</div>
 						<div className="cc-modal-body">
-							{trashItems.length === 0 ? (
+							{trashShown.length === 0 ? (
 								<div className="cc-trash-empty">{ts.trashEmpty}</div>
 							) : (
 								<div className="cc-trash-list">
-									{trashItems.map(entry => (
+									{trashShown.map(entry => (
 										<div key={entry.tbl + "|" + entry.id} className="cc-trash-item">
-											<span className={"cc-trash-kind " + entry.tbl}>{entry.tbl === "clips" ? ts.trashKindClip : ts.trashKindSong}</span>
+											<span className={"cc-trash-kind " + entry.tbl}>{ts.trashKindSong}</span>
 											<span className="cc-trash-name">{entry.name || entry.item?.name || ts.untitled}</span>
 											<span className="cc-trash-days">{ts.trashDaysLeft(trashDaysLeft(entry))}</span>
 											<button className="button sm accent" onClick={() => restoreTrashItem(entry)}>{ts.trashRestore}</button>

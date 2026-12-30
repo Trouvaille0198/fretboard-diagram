@@ -10,7 +10,7 @@ import { fetchShared, subscribeShare } from "../utils/shareModel";
 export function SharedChartPage({ shareId, code }) {
 	const { t } = useLanguage();
 	const ts = t?.share ?? zh.share;
-	const [state, setState] = useState({ loading: true, error: null, song: null, clips: [], live: false, rev: 0 });
+	const [state, setState] = useState({ loading: true, error: null, song: null, live: false, rev: 0 });
 	const [updated, setUpdated] = useState(false);
 	const sigRef = useRef(""); // 上次内容签名：重拉结果没变就不动 DOM
 
@@ -24,7 +24,7 @@ export function SharedChartPage({ shareId, code }) {
 			const sig = `${r.rev}|${r.live ? 1 : 0}`;
 			if (!silent && sig === sigRef.current) return;
 			sigRef.current = sig;
-			setState({ loading: false, error: null, song: r.song, clips: r.clips || [], live: r.live, rev: r.rev });
+			setState({ loading: false, error: null, song: r.song, live: r.live, rev: r.rev });
 			if (!silent) {
 				setUpdated(true);
 				clearTimeout(hint);
@@ -46,7 +46,7 @@ export function SharedChartPage({ shareId, code }) {
 					});
 				}
 			})
-			.catch(e => { if (alive) setState({ loading: false, error: e?.message || String(e), song: null, clips: [], live: false, rev: 0 }); });
+			.catch(e => { if (alive) setState({ loading: false, error: e?.message || String(e), song: null, live: false, rev: 0 }); });
 		return () => { alive = false; clearTimeout(pending); clearTimeout(hint); unsub(); };
 	}, [shareId, code]);
 
@@ -55,7 +55,7 @@ export function SharedChartPage({ shareId, code }) {
 	return (
 		<div className="cc-share-wrap">
 			{updated ? <div className="cc-share-updated">↻ {ts.updated}</div> : null}
-			<ChordChartView key={"shared-" + (shareId || "c")} sharedSong={state.song} sharedClips={state.clips} />
+			<ChordChartView key={"shared-" + (shareId || "c")} sharedSong={state.song} />
 		</div>
 	);
 }

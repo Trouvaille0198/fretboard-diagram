@@ -25,8 +25,7 @@ export async function createShareLink(song, { live } = {}) {
 	return { url: `${baseUrl()}#/share?c=${chartShareCode(song)}`, kind: "embedded", live: false };
 }
 
-// 按链接参数取谱子：{ id } 短链 | { code } 内嵌链
-// → { song, clips, live, rev }（clips = 随包内嵌的动图，保存到曲库时落回本机；live/rev 仅实时短链有）
+// 按链接参数取谱子：{ id } 短链 | { code } 内嵌链 → { song, live, rev }（live/rev 仅实时短链有）
 export async function fetchShared({ id, code }) {
 	const s = getT().share;
 	if (code) return { ...(await unpackChartBundle(code)), live: false, rev: 0 };
@@ -35,8 +34,8 @@ export async function fetchShared({ id, code }) {
 	if (res.status === 404) throw new Error(s.notFound);
 	if (!res.ok) throw new Error(fmt(s.loadFailed, { status: res.status }));
 	const d = await res.json();
-	const { song, clips } = await unpackChartBundle(d.data);
-	return { song, clips, live: !!d.live, rev: Number(d.rev) || 0 };
+	const { song } = await unpackChartBundle(d.data);
+	return { song, live: !!d.live, rev: Number(d.rev) || 0 };
 }
 
 // 实时短链订阅：作者的活谱子一变（保存/再分享/切开关/删谱）就回调，调用方重拉即可。

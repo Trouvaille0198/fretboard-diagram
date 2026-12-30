@@ -1,5 +1,5 @@
 // IndexedDB kv 极简封装：一个 store，key → 任意结构化值。
-// 为什么要有它：localStorage ~5MB 上限是大数据（谱子库/动图池/回收站）的天花板；
+// 为什么要有它：localStorage ~5MB 上限是大数据（谱子库/回收站）的天花板；
 // 这几类迁进 IDB（配额通常几百 MB 起步）。同步小件（outbox/rev 台账/token/偏好）仍留 localStorage。
 // 环境没有 indexedDB（极老浏览器/部分隐私模式）时 hasIDB()=false，各模型自动退回 localStorage 老路径。
 const DB_NAME = "fretboard-idb";

@@ -21,8 +21,8 @@
 Fretboard Diagram Creator is an interactive visualization tool tailored for guitarists, music educators, and learners. It combines three powerful modules:
 
 - **Chord Charts**: Arrange complete song charts with Nashville numbers, Roman numerals, lyrics alignment, volta brackets, key changes, inline chord diagrams, and animated playback.
-- **Clip Studio**: Create animated demonstrations for fretting-hand techniques (slides, hammer-ons, pull-offs, bends) and export them as high-quality GIF or WebM videos.
 - **Fretboard Diagrams**: Freely craft individual fretboard diagrams featuring multi-color palettes, custom note connection curves, scale/triad inspectors, and crisp SVG/PNG export.
+- **Tools**: A playable piano keyboard — press a key to hear the note, with note names such as A4 and G5 printed on every key.
 
 Engineered with a **local-first** approach: run everything offline in your browser with zero registration required. When you want multi-device synchronization, connect seamlessly to a self-hosted sync server (Node.js + SQLite).
 
@@ -61,22 +61,9 @@ Toggle instantly in preview mode between **Nashville Numbers (1–7)**, **Roman 
 
 <img src="docs/screenshots/fig-editor.png" alt="Fingering editor and shape library" width="700"/>
 
-### One-Click Animation
+## 🛠 Tools
 
-Convert any finished chord chart into an animated clip with a single click. The tool slices keyframes on chord changes, highlights newly struck notes, and traces position shifts along the strings. The resulting clip can be further polished in Clip Studio.
-
----
-
-## 🎬 Clip Studio
-
-Bring guitar fretboard movements and techniques to life:
-
-- **Technique Annotations**: Effortlessly mark slides (`sl`), hammer-ons and pull-offs (`h`/`p`), bends (`bd`), and hand position shifts between any two notes to generate smooth transitions automatically.
-- **Smooth Playback & Visual Feedback**: WYSIWYG animation with moving light dots, expanding ripples, technique badges, and looping preview.
-- **Clip Drawer**: Expand the drawer at the bottom-left to preview all saved clips on hover, switch active clips, or rename them with a double-click.
-- **Multi-Format Export**: Export your animation as high-resolution GIF, WebM video, SMIL vector SVG, or JSON project files, with adjustable frame hold and transition timings.
-
-<img src="docs/screenshots/clip-studio.png" alt="Clip studio" width="800"/>
+- **Piano**: A playable C3–C6 keyboard — click a key to hear it. Every key is labelled with its note name (A4, G5), and the last note's name and frequency are shown above the keyboard.
 
 ---
 
@@ -88,7 +75,7 @@ A flexible diagramming tool designed for music education, scale practice, and ch
 - **Note Connections**: Draw straight, curved, or arrow lines between notes. A floating menu lets you adjust line width, curvature, frosted glass styling, and colors.
 - **Scale Inspector & Piano Keyboard**: Select any root note to instantly view natural major/minor scales and diatonic triads across the entire fretboard.
 - **Display Customization**: Set visible fret ranges (1–22 frets), toggle ghost/unselected note opacity, switch between ♯/♭ accidentals, and display note names or scale degrees.
-- **High-Definition Export & Stitching**: Export crisp SVG vectors or high-res PNGs with automatic whitespace trimming and one-click clipboard copying. Use the Stitching canvas to align multiple diagrams into a comprehensive tutorial graphic.
+- **High-Definition Export & Stitching**: Export crisp SVG vectors or high-res PNGs with automatic whitespace trimming and one-click clipboard copying. Use the Stitching canvas to align multiple diagrams into a comprehensive tutorial graphic. Drag a diagram onto the drop zone below the canvas to split it into several blocks — each block is copied, downloaded, and deleted on its own, and newly added boards (`Ctrl+S`) land at the end of the newest block.
 
 <img src="docs/screenshots/fretboard-board.png" alt="Fretboard diagram mode" width="800"/>
 
@@ -100,7 +87,7 @@ A flexible diagramming tool designed for music education, scale practice, and ch
   - **Cloud Short Links** (`#/share/<id>`): Signed-in users can generate read-only links that **anyone can open without an account** to view and play the chart.
   - **Live Sync Mode**: Enable "Follow my latest version" in the share dialog so viewers automatically receive updates whenever you save; turn it off to lock a permanent static snapshot.
   - **Self-Contained Offline Links**: Pack full song data directly into the URL, allowing zero-backend sharing over chat or email.
-- **Compact Share Codes**: Generate a compressed text snippet of the full chart (including chord boxes and animations) that can be pasted anywhere to restore the song 100%.
+- **Compact Share Codes**: Generate a compressed text snippet of the full chart (including chord boxes) that can be pasted anywhere to restore the song 100%.
 - **Project Files (.fbchart)**: Export single songs or batch-export your library into `.fbchart` bundle files with all embedded media for safe offline backups.
 - **Industry Standard Interchange**: Export and import standard **MusicXML** files to collaborate seamlessly with software like MuseScore, Guitar Pro, and Sibelius.
 

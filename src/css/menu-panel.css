@@ -486,6 +486,14 @@ button.color.level2.selected {
     min-width: 0;
 }
 
+/* 舞台外壳：整板水平居中 */
+.fretboard-stage-wrap {
+    position: relative;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+}
+
 .fretboard-stage {
     display: flex;
     justify-content: center;
@@ -517,15 +525,9 @@ button.color.level2.selected {
 }
 
 /* 主板 SVG：flex 内不收缩（宽度由 React 内联样式钉死，见 Fretboard.jsx）；
-   此前空板帧的内在宽度计算会塌成 ~0 或 max-content 撑爆，导致整板消失/缩放跳动 */
-.fretboard-stage>svg:not(.stage-fx) {
+   此前内在宽度计算会塌成 ~0 或 max-content 撑爆，导致整板消失/缩放跳动 */
+.fretboard-stage>svg {
     flex: 0 0 auto;
-}
-
-/* fx 覆盖层不参与主板的 flex/内在尺寸计算，定位见下方 .stage-fx 规则 */
-.fretboard-stage svg.stage-fx {
-    position: absolute;
-    max-width: none;
 }
 
 .error {

@@ -9,7 +9,7 @@ import { getT, fmt } from "../i18n/getT.js";
 // song = { id, name, createdAt, updatedAt,
 //   key: { root: 0-11(C基), minor }, timeSig: 拍数(2|3|4|6), timeSigUnit: 拍单位(4|8，缺省=4；8=八分拍，如 6/8), bpm,
 //   display: 'degree'|'name', enharmonic: 1, rowsPerLine: 每行小节数,
-//   colorScheme: 动图生成用的色系名（LEVEL1_COLORS 键）,
+//   colorScheme: 色系名（LEVEL1_COLORS 键）,
 //   measures: [measure] }
 // measure = { id, section?: 段落标记, lyrics?: 按小节歌词, lyricsBold?: [[start,end),...](加粗区间,升序合并不重叠),
 //   repeatTimes?: 反复遍数(>1,配合 endBar='repeatEnd';缺省=标准 2 遍),
@@ -438,7 +438,7 @@ export function moveCursor(song, cur, dmi, dsi) {
 // 展开块成员带 unfold = { id, pass, part }：pass 第几遍，part = 'A' 共用段 / '1' 第一结尾 / '2' 第二结尾。
 // 收起后谱面只展示第 1 遍；第 2 遍与第 1 遍不同的拍挂在该拍上（slot.alt2 = 第 2 遍那一拍的完整内容），
 // 第 2 遍独有的歌词 / 段落标记 / 标色 / 换行存为小节上的 alt2* 字段——谱面上不显示，
-// 只用于播放 / 动图（第 2 遍起走第 2 遍自己的内容）和再展开时原样还原。
+// 只用于播放（第 2 遍起走第 2 遍自己的内容）和再展开时原样还原。
 // 挂在拍上而不是整小节：插入/删除一拍、复制粘贴、改拍号时替代内容自动跟着走。
 // 「两段式」记法 ‖: A [1.] :‖ ‖: A' [2.] :‖（两段各带各的和弦/和弦图）按同一个两结尾反复处理：
 // 展开成 A 第一结尾 A' 第二结尾，收起成标准的 ‖: A [1.] :‖ [2.]。

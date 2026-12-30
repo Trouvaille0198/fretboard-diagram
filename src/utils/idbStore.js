@@ -1,5 +1,5 @@
 // localStorage 大键的 IndexedDB 化通用层：内存缓存（同步语义）+ 启动灌入 + 防抖落盘 + 旧键一次性迁移。
-// 为什么这么绕：全工程几十处 loadCharts()/loadClips()/trashList() 都是同步读，IDB 是异步 API——
+// 为什么这么绕：全工程几十处 loadCharts()/trashList() 都是同步读，IDB 是异步 API——
 // 缓存让所有同步调用零改动；App 启动先等灌入完成再渲染路由（hydrateBigStores），页面初始化永远读到灌满的缓存。
 // 无 IDB 环境：退回 localStorage 老路径（主键失败清备份重试一次，v187 语义）。
 import { idbGet, idbSet, hasIDB } from "./idbKv.js";

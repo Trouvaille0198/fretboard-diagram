@@ -8,11 +8,24 @@ import { CANVAS_COLORS } from '../colorConfig';
 // 拼接区悬浮舱（普通图片模式）：右上角 FAB，hover 展开实时拼接预览
 // 预览 = DOM 版拼接画布（各段按指板坐标上下对齐、段间分割线），
 // 复制/下载 = stitchExport 离屏逐段 renderBoardImage → canvas 合成 PNG（与预览同一套布局数据，所见即所得）
-// unify（统一色系）= 渲染期重涂（unifyStitchState），条目快照数据不动，勾/取消即时切换
+// 区块：多张图按区块分组，各自独立复制 / 下载 / 删除；把图拖到面板底部的落点即单独成立一个新区块
+// unify（统一色系）= 渲染期重涂（unifyStitchState），条目快照数据不动，勾/取消即时切换（按区块各自判定）
+
+// 区块动作图标（同一套 15px 线性图标，描边粗细一致；文案在 title / aria-label）
+const ICON = { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+function IconCopy() {
+  return <svg {...ICON}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>;
+}
+function IconDownload() {
+  return <svg {...ICON}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>;
+}
+function IconTrash() {
+  return <svg {...ICON}><polyline points="3 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></svg>;
+}
 
 // 单段预览：外框=裁剪后的窗口（vb），内嵌整板 svg 按偏移推移——
 // CSS 宽高与 viewBox 严格同比，映射 1:1，无 letterbox，多段间像素级对齐。
-// draggable：整段可拖到另一段上换位（HTML5 DnD，onReorder 由外部落库）
+// draggable：整段可拖到另一段上换位/移入另一区块，或拖到底部落点新建区块（HTML5 DnD）
 function StitchSegment({ state, opts, seg, onRemove, removeTitle, dnd, removeId, onDoubleClick }) {
   const { vb, full } = seg;
   const pct = (a, b) => `${(a / b * 100).toFixed(4)}%`;
@@ -49,7 +62,92 @@ function StitchSegment({ state, opts, seg, onRemove, removeTitle, dnd, removeId,
   );
 }
 
-export function StitchDock({ items, onRemove, onClear, onReorder, onRestore, unify, showToast, t }) {
+// 一个区块：标题行（序号 + 张数 + 独立复制/下载/删除）+ 该区块的拼接预览
+function StitchBlock({ block, index, unify, L, busy, onCopy, onDownload, onRemoveBlock, onRemoveItem, onRestore, dragId, overId, setDragId, setOverId, clearDnd }) {
+  const layout = useMemo(() => stitchLayout(block.items), [block.items]);
+  // 统一色系的重涂态（勾选时预览用；memo 缓存防 hover/拖拽重渲时反复重涂丢 ScoreBoard 缓存）
+  const renderStates = useMemo(
+    () => block.items.map((_, i) => (unify ? unifyStitchState(block.items, i) : block.items[i].state)),
+    [block.items, unify]
+  );
+  const busyKind = busy?.blockId === block.id ? busy.kind : null;
+
+  return (
+    <div className="stitch-block">
+      <div className="stitch-block-head">
+        <span className="stitch-block-title">
+          {L('block', index + 1)}
+          <em>{L('count', block.items.length)}</em>
+        </span>
+        <div className="stitch-block-actions">
+          <button className="stitch-act" disabled={!!busyKind} onClick={() => onCopy(block, layout)} title={L('copy')} aria-label={L('copy')}>
+            {busyKind === 'copy' ? <i className="stitch-spin" /> : <IconCopy />}
+          </button>
+          <button className="stitch-act" disabled={!!busyKind} onClick={() => onDownload(block, layout)} title={L('downloadTitle')} aria-label={L('downloadTitle')}>
+            {busyKind === 'download' ? <i className="stitch-spin" /> : <IconDownload />}
+          </button>
+          <button
+            className="stitch-act danger"
+            disabled={!!busyKind}
+            onClick={() => {
+              if (!window.confirm(L('removeBlockConfirm', block.items.length))) return;
+              onRemoveBlock(block.id);
+            }}
+            title={L('removeBlockTitle')}
+            aria-label={L('removeBlock')}
+          >
+            <IconTrash />
+          </button>
+        </div>
+      </div>
+
+      <div className="stitch-preview">
+        <div
+          className="stitch-canvas"
+          style={{
+            aspectRatio: `${layout.w} / ${layout.h}`,
+            background: cssVarSafe('--background-color', CANVAS_COLORS.bgFallback),
+          }}
+        >
+          {block.items.map((item, i) => {
+            const seg = { ...layout.segs[i], w0: layout.w, h0: layout.h };
+            const dnd = {
+              dragging: dragId === item.id,
+              dragOver: overId === item.id && dragId !== null && dragId !== item.id,
+              title: `${L('dragTitle')} · ${L('restoreTitle')}`,
+              onDragStart: e => {
+                setDragId(item.id);
+                if (e.dataTransfer) {
+                  e.dataTransfer.effectAllowed = 'move';
+                  try { e.dataTransfer.setData('text/plain', item.id); } catch (err) { /* dataTransfer 只读环境忽略 */ }
+                }
+              },
+              onDragEnd: clearDnd,
+              onDragOver: e => {
+                if (dragId === null || dragId === item.id) return;
+                e.preventDefault(); // 允许 drop
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                setOverId(oi => (oi === item.id ? oi : item.id));
+              },
+              onDragLeave: () => setOverId(oi => (oi === item.id ? null : oi)),
+              onDrop: e => {
+                e.preventDefault();
+                if (dragId !== null && dragId !== item.id) onMoveItem(dragId, item.id);
+                clearDnd();
+              },
+            };
+            return <StitchSegment key={item.id} state={renderStates[i]} opts={item.opts} seg={seg} onRemove={onRemoveItem} removeTitle={L('removeTitle')} dnd={dnd} removeId={item.id} onDoubleClick={() => onRestore?.(item.id)} />;
+          })}
+          {layout.dividers.map((dx, i) => (
+            <div key={'div' + i} className="stitch-divider" style={{ left: `${(dx / layout.w * 100).toFixed(4)}%` }} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function StitchDock({ blocks, onRemoveItem, onRemoveBlock, onMoveItem, onMoveToNewBlock, onRestore, unify, showToast, t }) {
   const ts = t?.stitch ?? zh.stitch;
   const L = (key, ...args) => {
     const f = ts[key];
@@ -58,18 +156,14 @@ export function StitchDock({ items, onRemove, onClear, onReorder, onRestore, uni
 
   const [open, setOpen] = useState(false);        // hover 展开
   const [pinned, setPinned] = useState(false);    // 点击 FAB 钉住（触屏/精细操作）
-  const [busy, setBusy] = useState(null);         // 'copy' | 'download'
-  const [dragIdx, setDragIdx] = useState(null);   // 拖动换位：源段下标
-  const [overIdx, setOverIdx] = useState(null);   // 拖动换位：悬停目标段下标
+  const [busy, setBusy] = useState(null);         // { blockId, kind: 'copy' | 'download' }
+  const [dragId, setDragId] = useState(null);     // 拖动中的条目 id
+  const [overId, setOverId] = useState(null);     // 悬停目标条目 id
+  const [zoneOver, setZoneOver] = useState(false);// 悬停在"新建区块"落点上
   const closeTimer = useRef(null);
   const rootRef = useRef(null);
 
-  const layout = useMemo(() => stitchLayout(items), [items]);
-  // 统一色系的重涂态（勾选时预览用；memo 缓存防 hover/拖拽重渲时反复重涂丢 ScoreBoard 缓存）
-  const renderStates = useMemo(
-    () => items.map((_, i) => (unify ? unifyStitchState(items, i) : items[i].state)),
-    [items, unify]
-  );
+  const clearDnd = useCallback(() => { setDragId(null); setOverId(null); setZoneOver(false); }, []);
 
   const scheduleClose = useCallback(() => {
     clearTimeout(closeTimer.current);
@@ -119,21 +213,16 @@ export function StitchDock({ items, onRemove, onClear, onReorder, onRestore, uni
   }, [showPanel]);
 
   // 不缓存合成画布：主题色（背景/分割线）随时会变，每次现合成保证所见即所得
-  const onCopy = async () => {
-    if (!items.length || busy) return;
-    setBusy('copy');
-    await copyStitchImage(items, { unify, layout, t, showToast });
+  const runBlockExport = async (block, layout, kind) => {
+    if (busy || !block.items.length) return;
+    setBusy({ blockId: block.id, kind });
+    if (kind === 'copy') await copyStitchImage(block.items, { unify, layout, t, showToast });
+    else await downloadStitchImage(block.items, { unify, layout, t, showToast });
     setBusy(null);
   };
 
-  const onDownload = async () => {
-    if (!items.length || busy) return;
-    setBusy('download');
-    await downloadStitchImage(items, { unify, layout, t, showToast });
-    setBusy(null);
-  };
-
-  const hasItems = items.length > 0;
+  const total = blocks.reduce((sum, b) => sum + b.items.length, 0);
+  const hasItems = total > 0;
 
   return (
     <div
@@ -154,7 +243,7 @@ export function StitchDock({ items, onRemove, onClear, onReorder, onRestore, uni
           <rect x="19" y="4" width="3" height="16" rx="1.2" opacity="0.38" />
         </svg>
         <span className="stitch-fab-label">{L('label')}</span>
-        {hasItems && <span className="stitch-fab-badge">{items.length}</span>}
+        {hasItems && <span className="stitch-fab-badge">{total}</span>}
       </button>
 
       {showPanel && (
@@ -162,73 +251,52 @@ export function StitchDock({ items, onRemove, onClear, onReorder, onRestore, uni
           <div className="stitch-panel-head">
             <span className="stitch-panel-title">
               {L('label')}
-              {hasItems && <em>{L('count', items.length)}</em>}
+              {hasItems && <em>{L('count', total)}</em>}
             </span>
-            <div className="stitch-panel-actions">
-              <button className="stitch-btn primary" disabled={!hasItems || !!busy} onClick={onCopy}>
-                {busy === 'copy' ? L('working') : L('copy')}
-              </button>
-              <button className="stitch-btn" disabled={!hasItems || !!busy} onClick={onDownload} title={L('downloadTitle')}>
-                {busy === 'download' ? L('working') : 'PNG'}
-              </button>
-              <button
-                className="stitch-btn danger"
-                disabled={!hasItems}
-                onClick={() => {
-                  if (!window.confirm(L('clearConfirm'))) return;
-                  onClear();
-                }}
-                title={L('clearTitle')}
-              >
-                {L('clear')}
-              </button>
-            </div>
           </div>
 
           {hasItems ? (
-            <div className="stitch-preview">
+            <>
+              {blocks.map((block, i) => (
+                <StitchBlock
+                  key={block.id}
+                  block={block}
+                  index={i}
+                  unify={unify}
+                  L={L}
+                  busy={busy}
+                  onCopy={(b, layout) => runBlockExport(b, layout, 'copy')}
+                  onDownload={(b, layout) => runBlockExport(b, layout, 'download')}
+                  onRemoveBlock={onRemoveBlock}
+                  onRemoveItem={onRemoveItem}
+                  onRestore={onRestore}
+                  onMoveItem={onMoveItem}
+                  dragId={dragId}
+                  overId={overId}
+                  setDragId={setDragId}
+                  setOverId={setOverId}
+                  clearDnd={clearDnd}
+                />
+              ))}
               <div
-                className="stitch-canvas"
-                style={{
-                  aspectRatio: `${layout.w} / ${layout.h}`,
-                  background: cssVarSafe('--background-color', CANVAS_COLORS.bgFallback),
+                className={`stitch-newzone${zoneOver && dragId !== null ? ' over' : ''}`}
+                onDragOver={e => {
+                  if (dragId === null) return;
+                  e.preventDefault(); // 允许 drop
+                  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                  setZoneOver(true);
+                }}
+                onDragLeave={() => setZoneOver(false)}
+                onDrop={e => {
+                  e.preventDefault();
+                  if (dragId !== null) onMoveToNewBlock(dragId);
+                  clearDnd();
                 }}
               >
-                {items.map((item, i) => {
-                  const seg = { ...layout.segs[i], w0: layout.w, h0: layout.h };
-                  const clearDnd = () => { setDragIdx(null); setOverIdx(null); };
-                  const dnd = {
-                    dragging: dragIdx === i,
-                    dragOver: overIdx === i && dragIdx !== null && dragIdx !== i,
-                    title: `${L('dragTitle')} · ${L('restoreTitle')}`,
-                    onDragStart: e => {
-                      setDragIdx(i);
-                      if (e.dataTransfer) {
-                        e.dataTransfer.effectAllowed = 'move';
-                        try { e.dataTransfer.setData('text/plain', item.id); } catch (err) { /* dataTransfer 只读环境忽略 */ }
-                      }
-                    },
-                    onDragEnd: clearDnd,
-                    onDragOver: e => {
-                      if (dragIdx === null || dragIdx === i) return;
-                      e.preventDefault(); // 允许 drop
-                      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-                      setOverIdx(oi => (oi === i ? oi : i));
-                    },
-                    onDragLeave: () => setOverIdx(oi => (oi === i ? null : oi)),
-                    onDrop: e => {
-                      e.preventDefault();
-                      if (dragIdx !== null && dragIdx !== i && onReorder) onReorder(dragIdx, i);
-                      clearDnd();
-                    },
-                  };
-                  return <StitchSegment key={item.id} state={renderStates[i]} opts={item.opts} seg={seg} onRemove={onRemove} removeTitle={L('removeTitle')} dnd={dnd} removeId={item.id} onDoubleClick={() => onRestore?.(item.id)} />;
-                })}
-                {layout.dividers.map((dx, i) => (
-                  <div key={'div' + i} className="stitch-divider" style={{ left: `${(dx / layout.w * 100).toFixed(4)}%` }} />
-                ))}
+                {L('newBlockHint')}
               </div>
-            </div>
+              <div className="stitch-panel-foot">{L('hint')}</div>
+            </>
           ) : (
             <div className="stitch-empty">
               <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
@@ -240,8 +308,6 @@ export function StitchDock({ items, onRemove, onClear, onReorder, onRestore, uni
               <p className="stitch-empty-sub">{L('hint')}</p>
             </div>
           )}
-
-          {hasItems && <div className="stitch-panel-foot">{L('hint')}</div>}
         </div>
       )}
     </div>

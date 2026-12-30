@@ -146,56 +146,123 @@
     border-radius: var(--app-radius-pill);
 }
 
-.stitch-panel-actions {
-    display: inline-flex;
-    gap: 6px;
+/* 区块：每块一行标题（序号 + 张数 + 三个图标动作）+ 自己的拼接预览。
+   动作一律 ghost 图标：区块一多，重复的实心主按钮会把视线全吃掉 */
+.stitch-block {
+    padding: 0 0 8px;
 }
 
-.stitch-btn {
-    height: 28px;
-    padding: 0 12px;
-    border-radius: var(--app-radius-pill);
-    border: 1px solid var(--app-border);
-    background: var(--app-sheen);
-    color: var(--app-text-muted);
+.stitch-block + .stitch-block {
+    margin-top: 8px;
+    border-top: 1px solid var(--app-border);
+    padding-top: 8px;
+}
+
+.stitch-block-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 0 6px 2px;
+}
+
+.stitch-block-title {
     font-size: var(--app-fs-sm);
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.16s ease;
+    font-weight: 700;
+    color: var(--app-text);
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
     white-space: nowrap;
 }
 
-.stitch-btn:hover:not(:disabled) {
-    color: var(--app-text);
-    border-color: color-mix(in srgb, var(--app-accent) 40%, transparent);
-    background: color-mix(in srgb, var(--app-accent) 10%, transparent);
+.stitch-block-title em {
+    font-style: normal;
+    font-size: var(--app-fs-xs);
+    font-weight: 500;
+    color: var(--app-text-soft);
 }
 
-.stitch-btn:disabled {
-    opacity: 0.45;
+.stitch-block-actions {
+    display: inline-flex;
+    gap: 2px;
+}
+
+.stitch-act {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--app-text-soft);
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease;
+}
+
+.stitch-act svg {
+    display: block;
+}
+
+.stitch-act:hover:not(:disabled) {
+    background: var(--app-sheen);
+    color: var(--app-text);
+}
+
+.stitch-act.danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--app-danger) 14%, transparent);
+    color: var(--app-danger);
+}
+
+html[data-theme="light"] .stitch-act.danger:hover:not(:disabled) {
+    color: #c0392b;
+}
+
+.stitch-act:disabled {
+    opacity: 0.4;
     cursor: default;
 }
 
-.stitch-btn.primary {
-    background: linear-gradient(145deg, color-mix(in srgb, var(--app-accent) 92%, transparent), rgba(222, 157, 66, 0.95));
-    border-color: color-mix(in srgb, var(--app-accent) 60%, transparent);
-    color: #241a08;
+.stitch-spin {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+    border-top-color: currentColor;
+    animation: stitch-spin 0.7s linear infinite;
 }
 
-.stitch-btn.primary:hover:not(:disabled) {
-    filter: brightness(1.06);
-    color: #241a08;
-    box-shadow: 0 4px 14px color-mix(in srgb, var(--app-accent) 25%, transparent);
+@keyframes stitch-spin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 
-.stitch-btn.danger:hover:not(:disabled) {
-    color: #ff8f8f;
-    border-color: rgba(255, 120, 120, 0.4);
-    background: rgba(255, 100, 100, 0.08);
+/* 新建区块落点：把某张图拖到这里即单独成立一个新区块。
+   sticky 贴底——区块多了面板要滚动，落点不能被挤到看不见 */
+.stitch-newzone {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    margin-top: 10px;
+    padding: 11px 10px;
+    border: 1.5px dashed var(--app-border-strong);
+    border-radius: var(--app-radius-sm);
+    background: var(--app-panel-strong);
+    backdrop-filter: blur(18px);
+    text-align: center;
+    font-size: var(--app-fs-xs);
+    color: var(--app-text-soft);
+    transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
 }
 
-html[data-theme="light"] .stitch-btn.danger:hover:not(:disabled) {
-    color: #c0392b;
+.stitch-newzone.over {
+    border-color: var(--app-accent);
+    color: var(--app-text);
+    background: color-mix(in srgb, var(--app-accent) 12%, transparent);
 }
 
 /* 拼接预览：横向可滚（段多时保最小可读宽度），纵向按比例 */

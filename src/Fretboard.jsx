@@ -1,44 +1,31 @@
 import React, { useEffect, useRef, useMemo, useCallback, useState } from 'react';
 import { CONSTS } from './constants';
-import { updateNote, inlineCSS, noteToSolfege, calculateConnectionColor, getColorName } from './utils';
+import { updateNote, inlineCSS, noteToSolfege, calculateConnectionColor } from './utils';
 import { initColorCSSVariables } from './colorConfig';
 import { useFretboardState } from './hooks/useFretboardState';
 import { useConnectionState } from './hooks/useConnectionState';
 import { useHistory } from './hooks/useHistory';
 import { useNoteEditing } from './hooks/useNoteEditing';
 import { useBrushPaint } from './hooks/useBrushPaint';
-import { useDynamicExport } from './hooks/useDynamicExport';
 import { computeNoteIndex, computeNoteName, generateNotes, generateMarkers, generateFretPath, generateStringPath, getNotePosition } from './utils/fretboardCalculations';
 import { detectDropdownDirection, openConnectionToolbar, handleConnectionClick, updateConnectionColors, nextConnectionColor } from './utils/connectionUtils';
 import { selectColor, cycleLevel1Color, cycleLevel2Color, toggleVisibility, toggleEnharmonic, reset, saveSVG, setFretWindow, replaceAllTintNotes } from './utils/fretboardActions';
-import { generateTintVariants, getLevel1FillColor, getLevel2Color, tintAt, tintPosition } from './colorConfig';
+import { generateTintVariants, getLevel1FillColor, getLevel2Color } from './colorConfig';
 import { createNoteClickHandler, createNoteContextMenuHandler, createDeleteNoteHandler, createFinishEditingHandler, createNoteMouseDownHandler, createConnectionDragEndHandler } from './handlers/noteHandlers';
 import { createSvgClickHandler, createSvgContextMenuHandler, createSvgMouseMoveHandler, createSvgMouseDownHandler, createSvgWheelHandler, createEditableKeyDownHandler, createEditableClickHandler } from './handlers/svgHandlers';
 import { createKeyboardHandler } from './handlers/keyboardHandlers';
 import { useBendTool } from './hooks/useBendTool';
 import { FretboardMenu } from './components/FretboardMenu';
-import { FretboardDock } from './components/FretboardDock';
-import { DynamicFramesStrip } from './components/DynamicFramesStrip';
-import { TransitionFx, boardGeometry } from './components/ScorePieces';
-import { DynamicToolbar } from './components/DynamicToolbar';
-import { useDynamicMode } from './hooks/useDynamicMode';
-import { TECHNIQUES, loadClips, deleteClip, renameClip } from './utils/clipModel';
-import { loadStitch, persistStitch, newStitchId, unifySchemeOf } from './utils/stitchModel';
+import { boardGeometry } from './components/ScorePieces';
+import { loadStitch, persistStitch, newStitchId, unifySchemeOf, appendStitchItem, removeStitchItem, removeStitchBlock, moveStitchItem, moveStitchItemToNewBlock, findStitchItem } from './utils/stitchModel';
 import { copyStitchImage } from './utils/stitchExport';
 import { StitchDock } from './components/StitchDock';
-import { authUser } from './utils/authModel';
-import { pullAll } from './utils/syncEngine';
 import { Toast } from './components/Toast';
-import { createPortal } from 'react-dom';
-import { expandTimeline, stateClock, END_PAUSE_MS, accumulateStates, chainLinksOf } from './utils/timeline';
-import { stageWindowOf } from './utils/animStage';
 import { FretboardSVG } from './components/FretboardSVG';
 import { FretWindowThumb } from './components/FretWindowThumb';
 import { useLanguage, getT, fmt, zh } from './i18n';
 
-const COLOR_SCHEMES = ['navy', 'crimson', 'green', 'blue', 'red', 'brown'];
-
-function Fretboard({ mode = 'normal' }) {
+function Fretboard() {
   const { t } = useLanguage();
   const tf = t?.fretboard ?? zh.fretboard;
 
@@ -69,8 +56,6 @@ function Fretboard({ mode = 'normal' }) {
     showNotes, setShowNotes,
     horizontalCrop, setHorizontalCrop,
     verticalCrop, setVerticalCrop,
-    hideDock, setHideDock,
-    currentDateTime,
     dataRef,
     selectedTimeoutRef
   } = fretboardState;
@@ -126,41 +111,8 @@ function Fretboard({ mode = 'normal' }) {
   // 异色模式标记
   const [inTintMode, setInTintMode] = useState(false);
 
-  // 动图播放器（主舞台）：playingIdx 指向正在展示的帧
-  const [playingIdx, setPlayingIdx] = useState(null);
-  const [loopPlay, setLoopPlay] = useState(true);
-  const [animSettings, setAnimSettings] = useState(() => {
-    try {
-      const s = JSON.parse(localStorage.getItem('fretboard-anim-settings') || 'null') || { holdMs: 300, transMs: 200, fps: 30, width: 720 };
-      if (!s.v4) { s.holdMs = 300; s.transMs = 200; s.fps = 30; s.v4 = 1; try { localStorage.setItem('fretboard-anim-settings', JSON.stringify(s)); } catch (e) { /* ignore */ } } // 回滚提速：300/200 观感合适
-      return s;
-    } catch {
-      return { holdMs: 300, transMs: 200, fps: 30, width: 720 };
-    }
-  });
-  const animSettingsRef = useRef(animSettings);
-  animSettingsRef.current = animSettings;
-
-  const updateAnimSettings = useCallback((patch) => {
-    setAnimSettings(prev => {
-      const next = { ...prev, ...patch };
-      localStorage.setItem('fretboard-anim-settings', JSON.stringify(next));
-      return next;
-    });
-  }, []);
-
-  // 指板堆（动图列表）
-  const [clips, setClips] = useState(() => loadClips());
-  const refreshClips = useCallback(() => setClips(loadClips()), []);
-  // 登录合并云端动图堆后刷新本页动图列表
-  useEffect(() => {
-    const onSync = () => refreshClips();
-    window.addEventListener('fretboard:clips-synced', onSync);
-    return () => window.removeEventListener('fretboard:clips-synced', onSync);
-  }, [refreshClips]);
-
-  // 拼接区（普通模式）：Ctrl+S 逐张加入；多标签间经 storage 事件同步
-  const [stitchItems, setStitchItems] = useState(() => loadStitch());
+  // 拼接区（普通模式）：Ctrl+S 逐张加入最新区块末尾；多标签间经 storage 事件同步
+  const [stitchBlocks, setStitchBlocks] = useState(() => loadStitch());
   // 统一色系（仅拼接渲染）：勾选后每张图按第一张的色系统一涂色、逐张加深；随拼接区一起跨标签同步
   const [stitchUnify, setStitchUnify] = useState(() => {
     try { return localStorage.getItem('fretboard-stitch-unify') === '1'; } catch (e) { return false; }
@@ -170,7 +122,7 @@ function Fretboard({ mode = 'normal' }) {
   }, [stitchUnify]);
   useEffect(() => {
     const onStorage = (e) => {
-      if (e.key === 'fretboard-stitch') setStitchItems(loadStitch());
+      if (e.key === 'fretboard-stitch') setStitchBlocks(loadStitch());
       else if (e.key === 'fretboard-stitch-unify') {
         try { setStitchUnify(localStorage.getItem('fretboard-stitch-unify') === '1'); } catch (err) { /* 忽略 */ }
       }
@@ -195,7 +147,7 @@ function Fretboard({ mode = 'normal' }) {
     setToastType(type || 'success');
   }, [setToastMessage, setToastType]);
 
-  // Ctrl+S（普通模式）：当前板面 + 展示设置（截断等）快照加入拼接区
+  // Ctrl+S：当前板面 + 展示设置（截断等）快照加入最新区块末尾
   const addToStitch = useCallback(() => {
     const item = {
       id: newStitchId(),
@@ -203,103 +155,56 @@ function Fretboard({ mode = 'normal' }) {
       state: captureBoard(),
       opts: { includeMarkers, showNotes, horizontalCrop, verticalCrop },
     };
-    const next = [...loadStitch(), item]; // 以 localStorage 为准，避免旧闭话覆盖
+    const next = appendStitchItem(loadStitch(), item); // 以 localStorage 为准，避免旧闭话覆盖
     persistStitch(next);
-    setStitchItems(next);
-    showToast(fmt(getT().fretboard.stitchAdded, { n: next.length }), 'success');
+    setStitchBlocks(next);
+    const total = next.reduce((sum, b) => sum + b.items.length, 0);
+    showToast(fmt(getT().fretboard.stitchAdded, { n: total }), 'success');
   }, [captureBoard, includeMarkers, showNotes, horizontalCrop, verticalCrop, showToast]);
 
-  // Ctrl+Shift+C（普通模式）：复制拼接图（与悬浮舱「复制拼接图」同路）；拼接区为空时静默无事发生
+  // Ctrl+Shift+C：复制最新区块（Ctrl+S 默认就加在那里）；拼接区为空时静默无事发生
   const copyStitchToClipboard = useCallback(() => {
-    copyStitchImage(stitchItems, { unify: stitchUnify, t, showToast });
-  }, [stitchItems, stitchUnify, t, showToast]);
+    const last = loadStitch().at(-1);
+    if (!last) return;
+    copyStitchImage(last.items, { unify: stitchUnify, t, showToast });
+  }, [stitchUnify, t, showToast]);
 
-  // 拼接区拖动换位：把 from 段插到 to 段的位置（同样以 localStorage 为准，多标签不互踩）
-  const reorderStitch = useCallback((from, to) => {
-    const cur = loadStitch();
-    if (from === to || from < 0 || to < 0 || from >= cur.length || to >= cur.length) return;
-    const next = cur.slice();
-    const [moved] = next.splice(from, 1);
-    next.splice(to, 0, moved);
+  // 拼接区改动统一落库（同样以 localStorage 为准，多标签不互踩）
+  const commitStitch = useCallback((next) => {
     persistStitch(next);
-    setStitchItems(next);
+    setStitchBlocks(next);
   }, []);
+  // 拖到另一张上：同区块换位 / 跨区块移入
+  const moveStitch = useCallback((itemId, targetItemId) => {
+    commitStitch(moveStitchItem(loadStitch(), itemId, targetItemId));
+  }, [commitStitch]);
+  // 拖到下方落点：单独成立一个新区块
+  const moveStitchToNewBlock = useCallback((itemId) => {
+    commitStitch(moveStitchItemToNewBlock(loadStitch(), itemId));
+  }, [commitStitch]);
+  const removeStitchItemById = useCallback((itemId) => {
+    commitStitch(removeStitchItem(loadStitch(), itemId));
+  }, [commitStitch]);
+  const removeStitchBlockById = useCallback((blockId) => {
+    commitStitch(removeStitchBlock(loadStitch(), blockId));
+  }, [commitStitch]);
 
-  // 勾选"统一色系"：第一张图含多种色系（白/透明不算色系色）时设置无效，提示一次
+  // 勾选"统一色系"：区块首图含多种色系（白/透明不算色系色）时该区块设置无效，提示一次
   const toggleStitchUnify = useCallback((v) => {
     setStitchUnify(v);
-    if (v && stitchItems.length && !unifySchemeOf(stitchItems)) {
+    if (v && stitchBlocks.some(b => b.items.length && !unifySchemeOf(b.items))) {
       showToast(getT().fretboard.stitchUnifyMulti, 'info');
     }
-  }, [stitchItems, showToast]);
+  }, [stitchBlocks, showToast]);
 
-  // 会话色系（动态页专用）：色系制，默认蓝；切换时整体重刷所有帧的着色音
-  const [schemeName, setSchemeName] = useState('navy');
-
-  // 进入动态编辑：帧1已点亮的音全部转成当前色系最浅档（pale），作为后续帧配色的底
-  const prepareFrame1 = useCallback(() => {
-    const colorName = mode === 'dynamic' ? schemeName : (getColorName(selectedColor) && getColorName(selectedColor) !== 'trans' ? getColorName(selectedColor) : 'blue');
-    const pale = generateTintVariants(getLevel1FillColor(colorName))[0];
-    const data = dataRef.current;
-    const next = { ...data };
-    Object.entries(data).forEach(([id, noteData]) => {
-      if (id === 'connections' || id.startsWith('conn-') || !noteData || typeof noteData !== 'object') return;
-      const vis = noteData.visibility || visibility;
-      if (vis === 'visible' || vis === 'selected') {
-        next[id] = { ...noteData, color: { name: colorName, custom: pale }, color2: null, visibility: 'visible', birth: 0 };
-      }
-    });
-    dataRef.current = next;
-    setData(next);
-  }, [selectedColor, schemeName, visibility, dataRef, setData]);
-
-  // 自动配色：强色档（vivid）动态页用色系状态；普通页用当前调色盘
-  // 帧位置色：帧1=pale（t=0），末帧=deep（t=1），中间按 idx/(N-1) 在色阶上连续插值
-  const frameColorAt = useCallback((idx, total) => {
-    const name = mode === 'dynamic' ? schemeName : getColorName(selectedColor);
-    const baseName = (!name || name === 'trans') ? 'blue' : name;
-    const t = total > 1 ? idx / (total - 1) : 0;
-    return { name: baseName, custom: tintAt(baseName, t) };
-  }, [selectedColor, schemeName, mode]);
-
-  // 动态模式取"当前帧位置色"（点音内容色）；普通模式仍是 vivid
-  const getVividColorValue = useCallback(() => {
-    if (mode === 'dynamic') {
-      const d = dynamicRef.current;
-      return frameColorAt(d?.editIdx ?? 0, d?.frames?.length ?? 1);
-    }
-    const name = getColorName(selectedColor);
-    const baseName = (!name || name === 'trans') ? 'blue' : name;
-    const vivid = generateTintVariants(getLevel1FillColor(baseName))[1];
-    return { name: baseName, custom: vivid };
-  }, [selectedColor, frameColorAt, mode]);
-
-  // 提示色＝上一帧档位（更浅，反馈线/环/激活闪现看得清；末帧档太深会看不清提示）
-  const getHintColorValue = useCallback(() => {
-    if (mode === 'dynamic') {
-      const d = dynamicRef.current;
-      return frameColorAt(Math.max(0, (d?.editIdx ?? 1) - 1), d?.frames?.length ?? 1);
-    }
-    return getVividColorValue();
-  }, [mode, frameColorAt, getVividColorValue]);
-
-  const applyClipBoardRef = useRef(null);
-  const applyBoardStable = useCallback((board) => {
-    if (applyClipBoardRef.current) applyClipBoardRef.current(board);
-  }, []);
-  const dynamic = useDynamicMode({ dataRef, setData, visibility, captureBoard, toast: showToast, onEnter: prepareFrame1, getVividColor: getVividColorValue, applyBoard: applyBoardStable, frameColorAt });
-
-  // ===== 路由：动态编辑独立页 =====
   // ===== 配图编辑会话（#/chords 的配图槽跳进来）：载入已有板 / 完成后回存 =====
-  const framesRef2 = useRef([]);
   const [attachEdit, setAttachEdit] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem('fretboard-attach-edit') || 'null'); } catch (e) { return null; }
   });
-  framesRef2.current = dynamic.frames;
 
-  // 普通模式挂载：载入配图/指法小图板面（一次性）
+  // 挂载：载入配图/指法小图板面（一次性）
   useEffect(() => {
-    if (mode !== 'normal' || !attachEdit) return;
+    if (!attachEdit) return;
     if (attachEdit.kind === 'board' && attachEdit.frame) {
       applyHistorySnapshot(attachEdit.frame);
     }
@@ -307,18 +212,18 @@ function Fretboard({ mode = 'normal' }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const finishAttach = useCallback(async (frameOrClip) => {
+  const finishAttach = useCallback(async (image) => {
     try {
       const { loadCharts, saveChart } = await import('./utils/chordChartModel');
       const song = loadCharts().find(c => c.id === attachEdit.songId);
       if (!song) throw new Error('song missing');
-      // 一个和弦（拍格实例）一张图：回存到该槽位（fig=纯 data；board/clip=旧配图）
+      // 一个和弦（拍格实例）一张图：回存到该槽位（board=板面配图）
       const t = attachEdit.target || {};
       const measures = song.measures.map((m, mi) => {
         if (mi !== t.mi) return m;
         const slots = m.slots.map((sl, si) => {
           if (si !== t.si) return sl;
-          const patch = { image: frameOrClip };
+          const patch = { image };
           if (sl.split && t.half != null) {
             const split = sl.split.map((u, h) => (h === t.half ? { ...u, ...patch } : u));
             return { ...sl, split };
@@ -333,128 +238,6 @@ function Fretboard({ mode = 'normal' }) {
     window.location.hash = '#/chords';
   }, [attachEdit]);
 
-  // 动态模式挂载：attach 会话下新建 clip（无 ?c= 时）
-  useEffect(() => {
-    if (mode !== 'dynamic' || !attachEdit || attachEdit.kind !== 'clip') return;
-    if (attachEdit.clipId) return; // 续编：?c= 已处理
-    // 新建：把当前板面作为帧 1 交给动态会话（toggleQ 的 onEnter 路径在 Q 键；这里直接进入）
-    const entry = sessionStorage.getItem('fretboard-dynamic-entry');
-    if (entry === null) {
-      try { sessionStorage.setItem('fretboard-dynamic-entry', JSON.stringify(captureBoard())); } catch (e) { /* 忽略 */ }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // 普通页：Q → 携当前板面跳 #/dynamic（入口统一走左侧模式栏 🎬，此事件即模式栏的转发）
-  const gotoDynamic = useCallback(() => {
-    try { sessionStorage.setItem('fretboard-dynamic-entry', JSON.stringify(captureBoard())); } catch (e) { /* 忽略 */ }
-    window.location.hash = '#/dynamic';
-  }, [captureBoard]);
-
-  useEffect(() => {
-    if (mode !== 'normal') return;
-    const onRailDynamic = () => gotoDynamic();
-    window.addEventListener('fretboard:goto-dynamic', onRailDynamic);
-    return () => window.removeEventListener('fretboard:goto-dynamic', onRailDynamic);
-  }, [mode, gotoDynamic]);
-
-  // 动态页挂载：读取入口板面（或续编的动图）开 会话；URL ?c=<id> 优先（刷新/分享恢复到正在编辑的那张）
-  useEffect(() => {
-    if (mode !== 'dynamic') return;
-    // 预热导出模块：Ctrl+C 首次导出不再等 vite 按需编译（挂载即后台加载，与交互并行）
-    import('./utils/animatedSvg').catch(() => {});
-    let entry = null;
-    try { entry = JSON.parse(sessionStorage.getItem('fretboard-dynamic-entry') || 'null'); sessionStorage.removeItem('fretboard-dynamic-entry'); } catch (e) { /* 忽略 */ }
-    let clipId = null;
-    try {
-      const m = window.location.hash.match(/[?&]c=([^&]+)/);
-      if (m) clipId = decodeURIComponent(m[1]);
-    } catch (e) { /* 忽略 */ }
-    if (!clipId) {
-      try { clipId = sessionStorage.getItem('fretboard-dynamic-clip'); sessionStorage.removeItem('fretboard-dynamic-clip'); } catch (e) { /* 忽略 */ }
-    }
-    if (!clipId && !entry) {
-      // 刷新恢复：回到最近编辑的动图（预览态）
-      try { clipId = localStorage.getItem('fretboard-last-clip'); } catch (e) { /* 忽略 */ }
-    }
-    const clip = clipId ? loadClips().find(c => c.id === clipId) : null;
-    if (clip) {
-      handleLoadClipRef.current(clip);
-      return;
-    }
-    if (entry) {
-      applyClipBoard(entry);
-      dataRef.current = entry.data;
-      setData(entry.data);
-    }
-    dynamic.startSession();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const [badgeEditing, setBadgeEditing] = useState(false);
-
-  // 会话动图身份同步进 URL：新建/载入/续编后地址栏立即反映当前动图，刷新不再看错图
-  useEffect(() => {
-    if (mode !== 'dynamic') return;
-    const id = dynamic.sessionClip?.id;
-    if (!id) return;
-    const target = `#/dynamic?c=${encodeURIComponent(id)}`;
-    if (window.location.hash !== target) window.history.replaceState(null, '', target);
-  }, [mode, dynamic.sessionClip]);
-
-  // 动态页内直接改地址 ?c=<id>（或从外链进入另一张）：立即换载对应动图（URL 是动图身份）
-  useEffect(() => {
-    if (mode !== 'dynamic') return undefined;
-    const onHash = () => {
-      const m = window.location.hash.match(/[?&]c=([^&]+)/);
-      if (!m) return;
-      const id = decodeURIComponent(m[1]);
-      if (id === dynamicRef.current?.sessionClip?.id) return;
-      const clip = loadClips().find(c => c.id === id);
-      if (clip) handleLoadClipRef.current(clip);
-    };
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, [mode]);
-
-  // 动态页 Q 退出：保存（≥2帧）并回普通页
-  const exitDynamic = useCallback(() => {
-    dynamic.toggleQ();
-    window.location.hash = '';
-  }, [dynamic]);
-
-  // 色系切换：一律真切换（编辑/预览同权）——重刷全部帧的着色音并更新会话色系。
-  // 曾有"预览态试色不落库、退出预览快照还原"机制：用户预览里换了色系，回编辑全部弹回旧色，
-  // 导出也全是旧色（"换了色系还是蓝色"的根因），反直觉，已拆除。
-  // 再点当前色系＝强制重刷（自愈历史 bug 留在帧里的杂色音，不切色系）
-  const switchScheme = useCallback((name) => {
-    if (!COLOR_SCHEMES.includes(name)) return;
-    const restyleData = (data) => {
-      const next = { ...data };
-      Object.entries(data).forEach(([id, noteData]) => {
-        if (id === 'connections' || id.startsWith('conn-') || !noteData || typeof noteData !== 'object') return;
-        const c = noteData.color;
-        if (c && typeof c === 'object' && c.custom && c.name && COLOR_SCHEMES.includes(c.name)) {
-          const total = Math.max(1, (dynamicRef.current?.frames?.length) || 1);
-          let t = typeof noteData.birth === 'number' ? noteData.birth / Math.max(1, total - 1) : null;
-          if (t === null) {
-            const oldTints = generateTintVariants(getLevel1FillColor(c.name));
-            t = tintPosition(oldTints, c.custom); // 旧数据无出生帧：按色阶位置反推
-          }
-          if (t !== null) next[id] = { ...noteData, color: { name, custom: tintAt(name, t) } };
-        }
-      });
-      return next;
-    };
-    const nextData = restyleData(dataRef.current);
-    dataRef.current = nextData;
-    setData(nextData);
-    dynamic.mapFrames(restyleData);
-    if (name !== schemeName) setSchemeName(name);
-  }, [schemeName, dynamic, dataRef, setData]);
-
-  const dynamicRef = useRef(dynamic);
-  dynamicRef.current = dynamic;
   // 主题
   // 主题切换已上移到全局 TopNav（localStorage 'fretboard-theme' + html[data-theme]）
 
@@ -466,94 +249,36 @@ function Fretboard({ mode = 'normal' }) {
   const prevNoteColorsRef = useRef({});
   const connectionDragActiveRef = useRef(false);
 
-  // 预览态查看帧（点缩略图）：静态展示
-  const [previewFrame, setPreviewFrame] = useState(null);
-  const previewFrameRef = useRef(null);
-  // 展开时间轴：hp（击勾）帧拆 3 子拍（须在 dynamic 声明后、playingBoard 使用前）
-  // 透明音工具（独立于色系）：开启后点击未激活的音涂 trans（背景色幽灵音），再点熄灭
-  const [transTool, setTransTool] = useState(false);
-
-  // 累积式预览（"存在过的点不消失"）：激活过的音永不熄灭，随播放逐音铺满；选择跨刷新持久化
-  const [cumulativeView, setCumulativeView] = useState(() => {
-    try { return localStorage.getItem('fretboard-cumulative') === '1'; } catch (e) { return false; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem('fretboard-cumulative', cumulativeView ? '1' : '0'); } catch (e) { /* 忽略 */ }
-  }, [cumulativeView]);
-  // 展开时间轴 + 统一舞台（与导出同源）：所有状态重映射到跨帧联合品窗（同坐标系，
-  // 跨品窗帧的板面/fx 不再错位跳动），再按显示设置算统一裁剪框。
-  // 预览播放/静查与 GIF/WebM/SMIL 导出共用 stageWindowOf 这套取景器，两边画面按构造一致；
-  // 编辑态不受影响（编辑器继续用自己的品窗）。
-  const playSteps = useMemo(() => {
-    const hold = Number(animSettings.holdMs) > 0 ? Number(animSettings.holdMs) : 300;
-    const trans = Number(animSettings.transMs) > 0 ? Number(animSettings.transMs) : 200;
-    const tl = expandTimeline(dynamic.frames, dynamic.transitions, hold, trans, { leadBlank: !!animSettings.leadBlank });
-    const stage = stageWindowOf(dynamic.frames, tl.states, { horizontalCrop, verticalCrop, includeMarkers });
-    const states = cumulativeView ? accumulateStates(stage.windowed) : stage.windowed; // 结构/时钟不变，仅板面态累积
-    return { ...tl, states, stage };
-  }, [dynamic.frames, dynamic.transitions, animSettings.holdMs, animSettings.transMs, animSettings.leadBlank, cumulativeView, horizontalCrop, verticalCrop, includeMarkers]);
-  const playStepsRef = useRef(playSteps);
-  playStepsRef.current = playSteps;
-
-  // 播放中：主指板展示动图的帧，而不是编辑器草稿；静查帧也映射到联合品窗（与播放同视野）
-  const playingBoard = playingIdx !== null && playSteps.states[playingIdx] ? playSteps.states[playingIdx]
-    : (dynamic.viewMode === 'preview' && previewFrame !== null && dynamic.frames[previewFrame]
-      ? { ...dynamic.frames[previewFrame], startFret: playSteps.stage.window.wStart, endFret: playSteps.stage.window.wEnd }
-      : null);
-  const view = playingBoard
-    ? {
-      data: playingBoard.data,
-      startFret: playingBoard.startFret,
-      endFret: playingBoard.endFret,
-      enharmonic: playingBoard.enharmonic,
-      displayMode: playingBoard.displayMode,
-      rootNote: playingBoard.rootNote,
-      visibility: playingBoard.visibility
-    }
-    : { data, startFret, endFret, enharmonic, displayMode, rootNote, visibility };
-
-  // 舞台几何（与 boardGeometry 同源）：编辑态 = 当前品窗整框；
-  // 播放/静查 = 与导出同视野（联合品窗整框，开截断时用统一裁剪框）。
-  // 裁剪只动 viewBox：弦/品仍画满整窗，视野外自然裁掉（与导出 renderBoardImage 同口径）
-  const geoView = boardGeometry(view.startFret, view.endFret);
-  const playVB = playingBoard
-    ? (playSteps.stage.cropBox || { x: geoView.svgViewBoxX, y: geoView.svgViewBoxY, w: geoView.svgViewBoxWidth, h: geoView.svgViewBoxHeight })
-    : null;
-  const baseScale = geoView.svgWidth / geoView.svgViewBoxWidth; // 板面固有缩放（宽 attr / viewBox 宽），裁剪前后视觉密度一致
-  // 静态板右缘死边距裁掉（最右品后 ~40 单位空白），播放舞台（裁剪框数学）不裁
-  const staticTrim = playVB ? 0 : 70; // viewBox 右死区固定 80 单位(=offsetX+半品余量)，裁 70 留 10 安全边
-  const svgWidth = playVB ? Math.round(playVB.w * baseScale) : geoView.svgWidth - staticTrim;
-  const svgHeight = playVB ? Math.round(playVB.h * baseScale) : geoView.svgHeight;
-  const svgViewBoxX = playVB ? playVB.x : geoView.svgViewBoxX;
-  const svgViewBoxY = playVB ? playVB.y : geoView.svgViewBoxY;
-  const svgViewBoxWidth = playVB ? playVB.w : geoView.svgViewBoxWidth - staticTrim;
-  const svgViewBoxHeight = playVB ? playVB.h : geoView.svgViewBoxHeight;
+  // 板面几何（boardGeometry）：当前品窗整框；静态板右缘死边距裁掉（最右品后 ~40 单位空白）
+  const geoView = boardGeometry(startFret, endFret);
+  const staticTrim = 70; // viewBox 右死区固定 80 单位(=offsetX+半品余量)，裁 70 留 10 安全边
+  const svgWidth = geoView.svgWidth - staticTrim;
+  const svgHeight = geoView.svgHeight;
+  const svgViewBoxX = geoView.svgViewBoxX;
+  const svgViewBoxY = geoView.svgViewBoxY;
+  const svgViewBoxWidth = geoView.svgViewBoxWidth - staticTrim;
+  const svgViewBoxHeight = geoView.svgViewBoxHeight;
   const fretboardWidth = geoView.fretboardWidth;
 
-  // 主板 SVG 宽度内联钉死：帧切换（含空板帧）时 CSS 内在尺寸计算会塌 0 或撑爆，
-  // 导致整板消失/缩放跳动；宽度必须只由品窗决定
+  // 主板 SVG 宽度内联钉死：CSS 内在尺寸计算会塌 0 或撑爆；宽度必须只由品窗决定
   useEffect(() => {
     if (svgElementRef.current) {
       svgElementRef.current.style.width = `${svgWidth}px`;
     }
-  }, [svgWidth, playingIdx, data]);
+  }, [svgWidth, data]);
 
   // 计算函数
   const computeNoteIndexMemo = useCallback((fret, string) => computeNoteIndex(fret, string), []);
-  const computeNoteNameMemo = useCallback((fret, string) => computeNoteName(fret, string, view.enharmonic), [view.enharmonic]);
+  const computeNoteNameMemo = useCallback((fret, string) => computeNoteName(fret, string, enharmonic), [enharmonic]);
 
   // 生成数据
   const notes = useMemo(() =>
-    generateNotes(view.startFret, view.endFret, view.data, view.displayMode, view.rootNote, view.enharmonic, view.visibility, computeNoteNameMemo, computeNoteIndexMemo, noteToSolfege),
-    [view.startFret, view.endFret, view.data, view.displayMode, view.rootNote, view.enharmonic, view.visibility, computeNoteNameMemo, computeNoteIndexMemo]
+    generateNotes(startFret, endFret, data, displayMode, rootNote, enharmonic, visibility, computeNoteNameMemo, computeNoteIndexMemo, noteToSolfege),
+    [startFret, endFret, data, displayMode, rootNote, enharmonic, visibility, computeNoteNameMemo, computeNoteIndexMemo]
   );
-  // 品数标记：编辑态永远显示；播放/静查跟随导出显示设置（与导出画面同视野）
-  const markers = useMemo(
-    () => (playingBoard && includeMarkers === false ? [] : generateMarkers(view.startFret, view.endFret)),
-    [playingBoard, includeMarkers, view.startFret, view.endFret]
-  );
-  const fretPath = useMemo(() => generateFretPath(view.startFret, view.endFret), [view.startFret, view.endFret]);
-  const connections = useMemo(() => (view.data && view.data.connections) ? view.data.connections : {}, [view.data]);
+  const markers = useMemo(() => generateMarkers(startFret, endFret), [startFret, endFret]);
+  const fretPath = useMemo(() => generateFretPath(startFret, endFret), [startFret, endFret]);
+  const connections = useMemo(() => (data && data.connections) ? data.connections : {}, [data]);
 
   // 获取note位置
   const getNotePositionMemo = useCallback((noteId) => getNotePosition(noteId, notes), [notes]);
@@ -601,9 +326,8 @@ function Fretboard({ mode = 'normal' }) {
     updateConnectionColors(data, setData, calculateConnectionColor);
   }, [data, setData]);
 
-  // 初始化notes数据（播放中跳过：帧数据来自动图，不能往编辑器数据里补写）
+  // 初始化notes数据
   useEffect(() => {
-    if (playingIdx !== null || (dynamic.viewMode === 'preview' && previewFrame !== null)) return;
     notes.forEach(note => {
       if (!(note.id in data)) {
         setData(prevData => ({
@@ -619,12 +343,10 @@ function Fretboard({ mode = 'normal' }) {
         setSelected(null);
       }
     }
-  }, [notes, selected, data, visibility, setData, setSelected, playingIdx]);
+  }, [notes, selected, data, visibility, setData, setSelected]);
 
-  // 更新DOM中的note样式（播放中跳过：此 effect 按编辑器数据直接改 DOM，
-  // 会覆盖 React 按当前帧渲染的 note 状态，导致播放时高亮消失、板面发黑）
+  // 更新DOM中的note样式
   useEffect(() => {
-    if (playingIdx !== null || (dynamic.viewMode === 'preview' && previewFrame !== null)) return;
     if (notesElementRef.current) {
       notes.forEach(note => {
         const noteElement = document.getElementById(note.id);
@@ -639,7 +361,7 @@ function Fretboard({ mode = 'normal' }) {
         }
       });
     }
-  }, [notes, data, visibility, playingIdx]);
+  }, [notes, data, visibility]);
 
   // 下拉菜单方向检测
   useEffect(() => {
@@ -721,7 +443,7 @@ function Fretboard({ mode = 'normal' }) {
     };
   }, [connectionMode, setConnectionMode, setConnectionStartNote, setConnectionStartPosition, setMousePosition, setPreviewHoverNote, setUseColor2Level]);
 
-  // 创建事件处理器（动态模式选中技法工具时，点击优先走技法标注）
+  // 创建事件处理器
   const baseNoteClick = useCallback(createNoteClickHandler({
     data, setData, visibility, selected, setSelected,
     selectedColorLevel, selectedColor, setSelectedColorLevel, setSelectedColor,
@@ -735,27 +457,11 @@ function Fretboard({ mode = 'normal' }) {
     handleNoteMouseDown: bendMouseDown,
     handleNoteClick: bendClick,
   } = useBendTool({
-    active: connectionMode && connectionPresetId === 'bend' && !dynamic.isDynamic,
+    active: connectionMode && connectionPresetId === 'bend',
     data, setData, visibility, svgElementRef,
   });
 
   const handleNoteClick = useCallback((event, noteId) => {
-    const dyn = dynamicRef.current;
-    if (dyn.isDynamic && dyn.viewMode !== 'edit') return; // 预览态只读
-    // 动态模式：点击＝自动配色三态；拖拽生成的滑弦会引发 click，先吞掉
-    if (dyn.isDynamic) {
-      if (dyn.consumeDragClick()) return;
-      const noteData = dataRef.current[noteId] || {};
-      const vis = noteData.visibility || visibility;
-      const active = (vis === 'visible' || vis === 'selected') && noteData.color && noteData.color !== 'white';
-      if (!active) {
-        // 透明音工具优先（Ctrl+点击等效临时开启）：涂 trans（字符串色，独立于色系——restyle 不认它，换色系不变）
-        dyn.paintNote(noteId, { color: (transTool || event.ctrlKey) ? 'trans' : getVividColorValue(), color2: null, visibility: 'visible' });
-      } else {
-        dyn.paintNote(noteId, { color: 'white', color2: null, visibility });
-      }
-      return;
-    }
     if (bendClick(event, noteId)) return;
     // Ctrl+点击：涂透明色（trans 幽灵音，背景色圆——独立于色系）；已是 trans 再 Ctrl+点击则熄灭复原
     if (event.ctrlKey) {
@@ -768,9 +474,9 @@ function Fretboard({ mode = 'normal' }) {
       return;
     }
     baseNoteClick(event, noteId);
-  }, [baseNoteClick, visibility, dataRef, getVividColorValue, transTool, setData, bendClick]);
+  }, [baseNoteClick, visibility, dataRef, setData, bendClick]);
 
-  // 按下音符：动态模式优先进入滑弦拖拽（从亮着的音拖出）；否则走连线拖拽
+  // 按下音符：推弦工具优先，否则走连线拖拽
   const baseNoteMouseDown = useCallback(createNoteMouseDownHandler({
     connectionMode, data, visibility, notes,
     setConnectionStartNote, setConnectionStartPosition, connectionDragActiveRef
@@ -778,31 +484,13 @@ function Fretboard({ mode = 'normal' }) {
 
   const handleNoteMouseDown = useCallback((event, noteId) => {
     if (bendMouseDown(event, noteId)) return;
-    if (dynamicRef.current.isDynamic) {
-      if (playingIdx !== null) setPlayingIdx(null); // 播放中按下=停止播放（否则 playing 类挡住指针，手势全失效）
-      if (dynamicRef.current.beginSlideDrag(noteId)) return;
-    }
     baseNoteMouseDown(event, noteId);
   }, [baseNoteMouseDown, bendMouseDown]);
-
-  // 中键：动态编辑态=帧内链音手势；普通模式回落分半模式切换（FretboardSVG 内联）。
-  // 旧「连线拖拽中中键=切 color1↔color2 层级」已移除：连线改色改为
-  // hover 已完成连线 + 右键循环（handleConnectionColorCycle）
-  const handleNoteMiddleDown = useCallback((noteId) => {
-    const dyn = dynamicRef.current;
-    if (dyn.isDynamic) {
-      if (dyn.viewMode !== 'edit') { showToast(getT().dynamic.chainEditOnly, 'info'); return true; }
-      if (playingIdx !== null) setPlayingIdx(null);
-      return dyn.beginChainDrag(noteId);
-    }
-    return false;
-  }, [playingIdx, setPlayingIdx, showToast]);
 
   // hover 已完成连线 + 右键：连线颜色在两端点全部颜色（各 color+color2，最多 4 种）间循环；
   // 手动色存 conn.colorCycle（渲染优先于自动色，updateConnectionColors 对其跳过；
   // 音符变色后候选即随之漂移，循环序列始终取自当前数据）
   const handleConnectionColorCycle = useCallback((connId) => {
-    if (dynamicRef.current?.isDynamic) return;
     const conn = connections[connId];
     if (!conn) return;
     const next = nextConnectionColor(conn, data[conn.startNoteId], data[conn.endNoteId]);
@@ -813,171 +501,6 @@ function Fretboard({ mode = 'normal' }) {
       return { ...prev, connections: { ...prev.connections, [connId]: { ...c, colorCycle: next } } };
     });
   }, [connections, data, setData]);
-
-  // 动态模式：全局拖拽跟踪（移动即重置悬停；实时反馈动画），并屏蔽连线模式
-  const [dragPos, setDragPos] = useState(null); // 拖拽中的指针位置（client 坐标，跟手反馈用）
-  useEffect(() => {
-    if (!dynamic.isDynamic) return;
-    if (connectionMode) setConnectionMode(false);
-    const noteAt = (x, y) => {
-      const el = document.elementFromPoint(x, y);
-      const g = el?.closest?.('g.note');
-      return g ? g.id : null;
-    };
-    const noteDist = (id, x, y) => {
-      // 用 circle（不是 g 包围盒——g 含音名文字会让中心偏移）的屏幕圆心
-      const c = svgElementRef.current?.querySelector('#' + id + ' circle') || svgElementRef.current?.querySelector('#' + id)?.querySelector('circle');
-      if (!c) return Infinity;
-      const r = c.getBoundingClientRect();
-      return Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y);
-    };
-    // A 侧区域判定：明显更近 A（按 A↔B 距离三分之一划界）即视为"在 A 上"——松手判 rt、悬停计击勾待命，同一区域
-    const releaseTargetAt = (x, y) => {
-      const base = noteAt(x, y);
-      const d = dynamicRef.current.getDragInfo?.();
-      if (!d || !d.activatedTo || d.activatedTo === d.from || base === d.from) return base;
-      const dA = noteDist(d.from, x, y), dB = noteDist(d.activatedTo, x, y);
-      if (!Number.isFinite(dA) || dA + dB === 0) return base;
-      if (dA < dB && dA / (dA + dB) < 0.34) return d.from;
-      return base;
-    };
-    const move = e => {
-      if (dynamicRef.current.isChainDragging()) {
-        dynamicRef.current.hoverChainTarget?.(noteAt(e.clientX, e.clientY));
-        setDragPos({ x: e.clientX, y: e.clientY });
-        return;
-      }
-      if (!dynamicRef.current.isDragging()) return;
-      dynamicRef.current.markDragMove();
-      dynamicRef.current.hoverSlideTarget(releaseTargetAt(e.clientX, e.clientY));
-      setDragPos({ x: e.clientX, y: e.clientY });
-    };
-    const up = e => {
-      if (e.button === 1) { try { const el = document.getElementById('__chaindbg'); if (el) el.textContent += '\n[up btn=1 ' + e.clientX + ',' + e.clientY + ']'; } catch (err) {} }
-      if (dynamicRef.current.isChainDragging()) {
-        // 松手落点没压中音符时，用最后悬停确认的目标（提示环所示）——真实鼠标常偏出圆几像素
-        const info = dynamicRef.current.getChainDragInfo();
-        dynamicRef.current.endChainDrag(noteAt(e.clientX, e.clientY) || (info && info.hoverId));
-        setDragPos(null); return;
-      }
-      if (!dynamicRef.current.isDragging()) return;
-      // 松手没压中音符时，推弦用最后驻留确认的目标兜底（虚线环所示）——真实鼠标常偏出圆几像素，与链音同款防御
-      const slideDi = dynamicRef.current.getDragInfo();
-      dynamicRef.current.endSlideDrag(releaseTargetAt(e.clientX, e.clientY) || (slideDi && slideDi.bendTo));
-      setDragPos(null);
-    };
-    const cancel = () => {
-      if (dynamicRef.current.isChainDragging()) {
-        const info = dynamicRef.current.getChainDragInfo();
-        dynamicRef.current.endChainDrag((info && info.hoverId) || null);
-      }
-      if (dynamicRef.current.isDragging()) dynamicRef.current.endSlideDrag(null);
-      setDragPos(null);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
-    window.addEventListener('blur', cancel);
-    return () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
-      window.removeEventListener('blur', cancel);
-    };
-  }, [dynamic.isDynamic, connectionMode, setConnectionMode]);
-
-  // 拖拽实时反馈：源音到指针的连线 + 跟手光点（激活后目标音加高亮环），渲染进主板 svg 同坐标系
-  // 拖拽期间心跳刷新：hpArmed 在 ref 里翻转（600ms 定时器）不会触发渲染，需周期性重读才能把待命环刷上屏
-  useEffect(() => {
-    if (!dragPos) return undefined;
-    const t = setInterval(() => setDragPos(p => (p ? { ...p } : p)), 110);
-    return () => clearInterval(t);
-  }, [dragPos !== null]);
-
-  const dragInfo = dynamic.isDynamic && dragPos ? dynamic.getDragInfo() : null;
-  const chainDragInfo = dynamic.isDynamic && dragPos ? dynamic.getChainDragInfo() : null;
-  const dragFeedbackG = useMemo(() => {
-    if (!dragPos || !svgElementRef.current) return null;
-    const svg = svgElementRef.current;
-    const toSvg = (x, y) => {
-      const pt = svg.createSVGPoint();
-      pt.x = x; pt.y = y;
-      const p = pt.matrixTransform(svg.getScreenCTM().inverse());
-      return { x: +p.x.toFixed(1), y: +p.y.toFixed(1) };
-    };
-    const cur = toSvg(dragPos.x, dragPos.y); // 先算指针 svg 坐标（pre 分支也要用）
-    if (chainDragInfo) {
-      // 中键链音引导：起点→光标金色线（悬停到有效目标时变实线）+ 跟手光点 + 目标提示环
-      const fromPosC = getNotePositionMemo(chainDragInfo.from);
-      if (!fromPosC) return null;
-      const targetPosC = chainDragInfo.hoverId ? getNotePositionMemo(chainDragInfo.hoverId) : null;
-      return { fromPos: fromPosC, cur, vivid: 'var(--app-accent, #f3ba62)', targetPos: targetPosC, armedPos: null, returnReadyPos: null };
-    }
-    if (!dragInfo) return null;
-    if (dragInfo.mode === 'pre') {
-      // 前置划弦反馈：金色虚线 B→光标；确认目标 A 后 B→A 实线
-      const fromPos0 = getNotePositionMemo(dragInfo.from);
-      if (!fromPos0) return null;
-      const gold = 'var(--app-accent, #f3ba62)';
-      const targetPos0 = dragInfo.preTo ? getNotePositionMemo(dragInfo.preTo) : null;
-      return { fromPos: fromPos0, cur, vivid: gold, targetPos: targetPos0, armedPos: null, returnReadyPos: null };
-    }
-    const anchorId = dragInfo.activatedTo || dragInfo.from; // 激活后锚点=B：再拖时线从 B 出发
-    const fromPos = getNotePositionMemo(anchorId) || getNotePositionMemo(dragInfo.from);
-    if (!fromPos) return null;
-    const vivid = getHintColorValue().custom; // 提示色=上一帧档（浅）
-    const targetPos = dragInfo.activatedTo ? getNotePositionMemo(dragInfo.activatedTo) : null;
-    // 推弦方向确认（同品邻弦驻留 200ms）：目标音加金色虚线环（与滑弦的实线环区分）
-    const bendPos = dragInfo.bendTo ? getNotePositionMemo(dragInfo.bendTo) : null;
-    const aPos = getNotePositionMemo(dragInfo.from);
-    const armedPos = dragInfo.hpArmed ? aPos : null; // 击勾待命（A 区停满 0.6s）：A 呼吸虚线环
-    // 回程进入 A 区（明显更近 A，松手即吸附判回 A=原位滑弦）：A 立即亮实线环，与待命虚线环区分
-    let returnReadyPos = null;
-    if (!armedPos && dragInfo.activatedTo && targetPos && aPos) {
-      const dA = Math.hypot(cur.x - aPos.x, cur.y - aPos.y);
-      const dB = Math.hypot(cur.x - targetPos.x, cur.y - targetPos.y);
-      if (dA < dB && dA / (dA + dB) < 0.34) returnReadyPos = aPos;
-    }
-    return { fromPos, cur, vivid, targetPos, armedPos, returnReadyPos, bendPos };
-  }, [dragInfo, chainDragInfo, dragPos, getNotePositionMemo, getHintColorValue]);
-
-  // 编辑态技法标记：当前帧的滑弦/原位/击勾/前置划弦在板面常驻可见、互相区分
-  // 悬停某条标注线 + Backspace/Delete = 删除该标注（hoveredPair 同步 ref 供键盘取用）
-  const [hoveredPair, setHoveredPair] = useState(null);
-  const hoveredPairRef = useRef(null);
-  hoveredPairRef.current = hoveredPair;
-  const deleteHoveredPair = useCallback(() => {
-    const m = hoveredPairRef.current;
-    if (!m || !dynamicRef.current?.deletePair) return false;
-    setHoveredPair(null);
-    return dynamicRef.current.deletePair(m.from, m.to);
-  }, []);
-  const techMarksG = useMemo(() => {
-    if (mode !== 'dynamic' || dynamic.viewMode !== 'edit' || !svgElementRef.current) return null;
-    const idx = dynamic.editIdx;
-    const marks = [];
-    const posOf = id => getNotePositionMemo(id);
-    const hint = getHintColorValue().custom;
-    const gold = 'var(--app-accent, #f3ba62)';
-    const pairs = (idx > 0 && dynamic.transitions[idx - 1]?.pairs) || [];
-    pairs.forEach(p => {
-      const a = posOf(p.from), b = posOf(p.to);
-      if (!a || !b) return;
-      marks.push({ tech: p.technique, a, b, from: p.from, to: p.to });
-    });
-    ((dynamic.frames[idx]?.preSlides) || []).forEach(s => {
-      const a = posOf(s.from), b = posOf(s.to);
-      if (!a || !b) return;
-      marks.push({ tech: 'pre', a, b, from: s.from, to: s.to });
-    });
-    chainLinksOf(dynamic.frames[idx] || {}).forEach(l => {
-      const a = posOf(l.from), b = posOf(l.to);
-      if (!a || !b) return;
-      marks.push({ tech: 'chain', a, b, from: l.from, to: l.to });
-    });
-    if (!marks.length) return null;
-    return { marks, hint, gold };
-  }, [mode, dynamic.viewMode, dynamic.editIdx, dynamic.transitions, dynamic.frames, getNotePositionMemo, getHintColorValue]);
 
   // Chrome 不认 SVG 元素上的 touch-action，触屏拖拽连线会被滚动手势打断；
   // 用非被动 touchmove 在拖拽进行时阻止默认滚动，其余情况照常滚屏
@@ -1053,15 +576,9 @@ function Fretboard({ mode = 'normal' }) {
     shouldBrushPaint, applyBrushPaintToNote, markBrushDragging
   }), [connectionMode, connectionStartNote, setMousePosition, notes, data, visibility, setPreviewHoverNote, previewHoverNote, shouldBrushPaint, applyBrushPaintToNote, markBrushDragging]);
 
-  // svg 层按下：动态模式整体屏蔽（连线预览/拖染刷子让位给滑弦拖拽，防止路过音符被染色）
-  const baseSvgMouseDown = useCallback(createSvgMouseDownHandler({
+  const handleSvgMouseDown = useCallback(createSvgMouseDownHandler({
     connectionMode, startBrushPaint
   }), [connectionMode, startBrushPaint]);
-
-  const handleSvgMouseDown = useCallback((event, ...rest) => {
-    if (dynamicRef.current.isDynamic) return;
-    baseSvgMouseDown(event, ...rest);
-  }, [baseSvgMouseDown]);
   const handleSvgWheel = useCallback(createSvgWheelHandler({
     connectionMode, connectionStartNote, previewHoverNote, data, visibility, useColor2Level, setUseColor2Level
   }), [connectionMode, connectionStartNote, previewHoverNote, data, visibility, useColor2Level, setUseColor2Level]);
@@ -1168,7 +685,7 @@ function Fretboard({ mode = 'normal' }) {
     setFretWindow(fretWindow, startFret, endFret, selected, setSelected, data, setData, updateNote, setToastMessage, setStartFret, setEndFret);
   }, [startFret, endFret, selected, setSelected, data, setData, setToastMessage, setStartFret, setEndFret]);
 
-  // 载入动图的最后一帧到板面（续编）
+  // 把一份板面快照载入当前编辑板面（品窗/显示模式等一并回来）
   const applyClipBoard = useCallback((board) => {
     setData(board.data || {});
     dataRef.current = board.data || {};
@@ -1180,169 +697,14 @@ function Fretboard({ mode = 'normal' }) {
     if (board.visibility) setVisibility(board.visibility);
   }, [setData, dataRef, setStartFret, setEndFret, setEnharmonic, setDisplayMode, setRootNote, setVisibility]);
 
-  // 指板堆 → 续编
-  applyClipBoardRef.current = applyClipBoard;
-
-  // 双击拼接段：把该条目快照还原到当前编辑板面（快照数据/品窗/显示模式等一并回来；
-  // 走 applyClipBoard，撤销历史照常记录，Ctrl+Z 可回到还原前）
+  // 双击拼接段：把该条目快照还原到当前编辑板面（走 applyClipBoard，撤销历史照常记录，Ctrl+Z 可回到还原前）
   const restoreStitch = useCallback((id) => {
-    const cur = loadStitch();
-    const idx = cur.findIndex(it => it.id === id);
-    if (idx < 0) return;
-    applyClipBoard(cur[idx].state);
-    showToast(fmt(getT().fretboard.stitchRestored, { n: idx + 1 }), 'success');
+    const found = findStitchItem(loadStitch(), id);
+    if (!found) return;
+    applyClipBoard(found.item.state);
+    showToast(fmt(getT().fretboard.stitchRestored, { n: found.index + 1 }), 'success');
   }, [applyClipBoard, showToast]);
-  const handleLoadClipRef = useRef(null);
 
-  const handleLoadClip = useCallback((clip) => {
-    if (mode === 'normal') {
-      // 普通页：带 clip id 跳动态页续编
-      try { sessionStorage.setItem('fretboard-dynamic-clip', clip.id); } catch (e) { /* 忽略 */ }
-      window.location.hash = '#/dynamic';
-      return;
-    }
-    // 动态页：推导色系后原地续编
-    const colored = clip.frames?.[0] && Object.values(clip.frames[0].data || {}).find(v => v && typeof v === 'object' && v.color && (typeof v.color === 'object' ? v.color.name : v.color) && (typeof v.color === 'object' ? v.color.name : v.color) !== 'white' && (typeof v.color === 'object' ? v.color.name : v.color) !== 'trans');
-    const clipScheme = colored ? (typeof colored.color === 'object' ? colored.color.name : colored.color) : null;
-    if (clipScheme && COLOR_SCHEMES.includes(clipScheme)) setSchemeName(clipScheme);
-    dynamic.loadClip(clip, applyClipBoard);
-  }, [dynamic, applyClipBoard, mode]);
-  handleLoadClipRef.current = handleLoadClip;
-
-  // 动图保存后刷新指板堆；sessionClip 一确立就记"最近动图"（刷新恢复用）
-  useEffect(() => {
-    if (dynamic.clipVersion > 0) refreshClips();
-  }, [dynamic.clipVersion, refreshClips]);
-  useEffect(() => {
-    if (dynamic.sessionClip?.id) {
-      try { localStorage.setItem('fretboard-last-clip', dynamic.sessionClip.id); } catch (e) { /* 忽略 */ }
-    }
-  }, [dynamic.sessionClip]);
-
-  // 帧内自动保存：编辑态下板面任何改动（防抖 250ms）写入当前帧；Ctrl+S 才落堆
-  const syncTimerRef = useRef(null);
-  useEffect(() => {
-    if (mode !== 'dynamic' || !dynamic.isDynamic || dynamic.viewMode !== 'edit') return;
-    clearTimeout(syncTimerRef.current);
-    syncTimerRef.current = setTimeout(() => {
-      dynamicRef.current.syncFrame(captureBoard());
-    }, 250);
-    return () => clearTimeout(syncTimerRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, startFret, endFret, displayMode, rootNote, enharmonic, visibility, dynamic.isDynamic, dynamic.viewMode, dynamic.editIdx]);
-
-  // 示例缺失即自动补齐（幂等：刷新示例、保留用户自己的动图；跨设备/误删自愈）
-  useEffect(() => {
-    import('./utils/exampleClips').then(({ ensureExampleClips }) => {
-      setClips(ensureExampleClips());
-    }).catch(() => {});
-  }, []);
-
-  // 登录状态下从云端增量拉动图（服务端版本优先合并）
-  // 旧实现在这里调 pullClips()/isLoggedIn()——那两个都走已废弃的旧协议：
-  // pullClips 打的是服务端不存在的 /api/data/clips（404 被吞），isLoggedIn 读的
-  // 是旧 token 键（永远 false）。等于动图堆从来没从云端拉下来过。
-  useEffect(() => {
-    let cancelled = false;
-    if (authUser()) {
-      pullAll()
-        .then(() => { if (!cancelled) setClips(loadClips()); })
-        .catch(() => {});
-    }
-    return () => { cancelled = true; };
-  }, []);
-
-
-  // 播放当前会话动图（主舞台逐帧 + 过渡特效）
-  const framesRef = useRef([]);
-  framesRef.current = dynamic.frames;
-  const transitionsRef = useRef([]);
-  transitionsRef.current = dynamic.transitions;
-  const loopRef = useRef(loopPlay);
-  loopRef.current = loopPlay;
-
-  const playStartRef = useRef(0);
-  const stopPlaying = useCallback(() => setPlayingIdx(null), []);
-
-  // ＋新建必停播放：newClip 只重置帧序列/编辑指针，够不到这里的 playingIdx——
-  // playing 类给整个 svg 挂 pointer-events:none，1 帧新档 + 循环播放会让播放器永远回环，
-  // 板面从此吃不到任何指针（"新建后点不了任何东西，必须刷新"的根因）
-  const handleNewClip = useCallback(() => {
-    stopPlaying();
-    dynamicRef.current.newClip();
-  }, [stopPlaying]);
-
-  // Q 切视图先停播放：playing 态给 svg 挂 pointer-events:none，切回编辑若仍在播，
-  // 板面看着在动却点不动任何东西（直到下一次按下板面才停）
-  const handleToggleQ = useCallback(() => {
-    stopPlaying();
-    dynamicRef.current.toggleQ();
-  }, [stopPlaying]);
-
-  // fx 轨道时钟：播放中周期 tick，驱动绝对时间光点层
-  // 回环涟漪：循环从末帧跳回首帧也是一次"前后帧变化"（复色/重新出现的音），
-  // 该有过渡涟漪——每回环一轮记一次计数，驱动 TransitionFx 重播（首轮首帧不涟漪：它天生就在）
-  const [loopWrap, setLoopWrap] = useState(0);
-  const [fxTick, setFxTick] = useState(0);
-  useEffect(() => {
-    if (playingIdx === null) return undefined;
-    if (playingIdx === 0) playStartRef.current = performance.now(); // 回环重置时钟
-    const t = setInterval(() => setFxTick(v => v + 1), 33);
-    return () => clearInterval(t);
-  }, [playingIdx]);
-
-  const startPlaying = useCallback(() => {
-    const ps = playStepsRef.current;
-    if (ps.states.length < 2 && !(ps.fx || []).length) return; // 单帧纯前置划弦也可播（fx 驱动）
-    setLoopWrap(0); // 新一轮播放从首帧起：首帧出现不算回环，不出涟漪
-    setPlayingIdx(0);
-  }, []);
-
-  // 播放推进：绝对时钟调度（每步按 playStart 起算的累计时刻一次性 setTimeout，消除链式 setTimeout 级联漂移）
-  useEffect(() => {
-    if (playingIdx === null) return;
-    const steps = playStepsRef.current.states;
-    const settings = animSettingsRef.current;
-    const holdFull = Number(settings.holdMs) > 0 ? Number(settings.holdMs) : 300;
-    const baseTrans = Number(settings.transMs) > 0 ? Number(settings.transMs) : 200;
-    // 与导出共用的唯一时钟（timeline.stateClock）：状态起点/时长严格同轴，GIF=预览按构造成立
-    const clock = stateClock(steps, holdFull, baseTrans);
-    const tAbs = clock.starts[playingIdx] || 0;
-    const holdMsSelf = steps[playingIdx]?.holdMs;
-    const hold = Number.isFinite(holdMsSelf) ? holdMsSelf : holdFull;
-    const trans = clock.enterOf(playingIdx);
-    const elapsed = performance.now() - playStartRef.current;
-    const atEnd = playingIdx === steps.length - 1;
-    // 末态多停一拍再回环（非循环则直接停）；导出侧 buildPlan 同步加同样的尾巴，两边观感一致
-    const endPause = atEnd && loopRef.current ? END_PAUSE_MS : 0;
-    const wait = Math.max(0, tAbs + hold + trans + endPause - elapsed);
-    const timer = setTimeout(() => {
-      // effect 以 playingIdx 为依赖，闭包内必新鲜；直接算 next 并标记回环（回环涟漪的触发信号）
-      const next = playingIdx + 1;
-      if (next < steps.length) { setPlayingIdx(next); return; }
-      if (loopRef.current) { setLoopWrap(w => w + 1); setPlayingIdx(0); return; }
-      setPlayingIdx(null);
-    }, wait);
-    return () => clearTimeout(timer);
-  }, [playingIdx, playSteps]);
-
-  const {
-    exporting,
-    exportClip,
-    copyGifToClipboard,
-    copyUnionSnapshot,
-  } = useDynamicExport({
-    framesRef,
-    transitionsRef,
-    animSettingsRef,
-    dynamic,
-    cumulativeView,
-    includeMarkers,
-    showNotes,
-    horizontalCrop,
-    verticalCrop,
-    showToast,
-  });
 
   // 键盘事件 - 使用 ref 保持最新值，避免频繁重新注册导致重复触发
   const handlerParamsRef = useRef();
@@ -1352,28 +714,8 @@ function Fretboard({ mode = 'normal' }) {
     cycleLevel2ColorReverse: cycleLevel2ColorReverseMemo, undo, redo, hoveredNoteId, hoveredConnectionId, data, setData, visibility,
     connectionMode, setConnectionMode, setConnectionStartNote, setConnectionStartPosition,
     setMousePosition, setPreviewHoverNote, setUseColor2Level,
-    toggleVisibility: toggleVisibilityMemo, reset: resetMemo, saveSVG: saveSVGMemo, copyGif: copyGifToClipboard,
-    copyUnionSnapshot,
+    toggleVisibility: toggleVisibilityMemo, reset: resetMemo, saveSVG: saveSVGMemo,
     selectedColorLevel, selectConnectionPreset,
-    dynamic: {
-      isDynamic: dynamic.isDynamic,
-      frameCount: dynamic.frames.length,
-      technique: dynamic.technique,
-      pendingFrom: dynamic.pendingFrom,
-      hasPairs: dynamic.pairs.length > 0,
-      editIdx: dynamic.editIdx,
-      gotoFrame: dynamic.gotoFrame,
-      newClip: dynamic.newClip,
-      revertToPrevFrame: dynamic.revertToPrevFrame,
-      viewMode: dynamic.viewMode,
-      persistClip: dynamic.persistClip,
-      toggleQ: mode === 'dynamic' ? handleToggleQ : gotoDynamic,
-      commitFrame: dynamic.commitFrame,
-      cancelMarking: dynamic.cancelMarking,
-	      undoStep: dynamic.undoStep, redoStep: dynamic.redoStep,
-	      extinguishNote: dynamic.extinguishNote
-    },
-    deleteHoveredPair,
     stitchAdd: addToStitch,
     stitchCopy: copyStitchToClipboard
   };
@@ -1402,67 +744,15 @@ function Fretboard({ mode = 'normal' }) {
     <>
       {attachEdit ? (
         <div className="attach-bar">
-          <span className="attach-bar-label">🖼 {attachEdit.kind === 'board' ? tf.editingStaticAttach : tf.editingAnimAttach}</span>
-          <button className="button sm accent" onClick={async () => {
-            if (attachEdit.kind === 'board') {
-              await finishAttach({ kind: 'board', frame: captureBoard() });
-            } else {
-              // 动图：冲刷并落堆后回存引用
-              const flushed = dynamic.flushBoard ? dynamic.flushBoard() : null;
-              const frames = (flushed && flushed.frames) || framesRef2.current;
-              const clip = dynamic.sessionClip;
-              if (clip && frames && frames.length) {
-                dynamic.persistClip();
-                await finishAttach({ kind: 'clip', id: clip.id });
-              }
-            }
-          }}>{tf.finishAttach}</button>
+          <span className="attach-bar-label">🖼 {tf.editingStaticAttach}</span>
+          <button className="button sm accent" onClick={() => finishAttach({ kind: 'board', frame: captureBoard() })}>{tf.finishAttach}</button>
           <button className="button sm" onClick={() => {
             sessionStorage.removeItem('fretboard-attach-edit');
             window.location.hash = '#/chords';
           }}>{tf.cancel}</button>
-
-
-
-          
         </div>
       ) : null}
-      <div className="title-header">
-        <div className="title-header-inner">
-          {dynamic.isDynamic && (
-            <div
-              className="dyn-badge"
-              style={dynamic.sessionClip?.id ? { cursor: 'text' } : undefined}
-              onClick={() => { if (dynamic.sessionClip?.id) setBadgeEditing(true); }}
-              title={dynamic.sessionClip?.id ? tf.clickRename : tf.newClipDraft}>
-              <span className="dyn-badge-dot" />
-              {badgeEditing
-                ? <input
-                    autoFocus
-                    defaultValue={dynamic.sessionClip?.name || ''}
-                    onBlur={e => { dynamic.renameClip(e.target.value); setBadgeEditing(false); }}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter') { dynamic.renameClip(e.currentTarget.value); setBadgeEditing(false); }
-                      if (e.key === 'Escape') setBadgeEditing(false);
-                      e.stopPropagation();
-                    }}
-                    onMouseDown={e => e.stopPropagation()}
-                    onClick={e => e.stopPropagation()}
-                    style={{ width: 110, background: 'transparent', border: 'none', outline: 'none', color: 'inherit', font: 'inherit', padding: 0 }}
-                  />
-                : (dynamic.sessionClip && (dynamic.persistedOnce || dynamic.viewMode === 'preview'))
-                  ? (dynamic.sessionClip.name.length > 10 ? dynamic.sessionClip.name.slice(0, 10) + '…' : dynamic.sessionClip.name)
-                  : tf.newClipName}
-              <span className="dyn-badge-sep">|</span>
-              {dynamic.viewMode === 'preview'
-                ? fmt(tf.frameCount, { n: dynamic.frames.length })
-                : fmt(tf.editFrameOf, { i: dynamic.editIdx + 1, n: dynamic.frames.length })}
-            </div>
-          )}
-        </div>
-      </div>
-      <>
-      <div className={`fretboard-stage-wrap ${playingIdx !== null ? 'playing' : ''}`}>
+      <div className="fretboard-stage-wrap">
       <figure className="fretboard-stage">
         <FretboardSVG
           svgElementRef={svgElementRef}
@@ -1482,8 +772,8 @@ function Fretboard({ mode = 'normal' }) {
           generateStringPathMemo={generateStringPathMemo}
           notes={notes}
           notesElementRef={notesElementRef}
-          data={view.data}
-          visibility={view.visibility}
+          data={data}
+          visibility={visibility}
           selected={selected}
           connectionMode={connectionMode}
           connectionStartNote={connectionStartNote}
@@ -1491,13 +781,12 @@ function Fretboard({ mode = 'normal' }) {
           editingNote={editingNote}
           handleNoteClick={handleNoteClick}
           handleNoteMouseDown={handleNoteMouseDown}
-          onNoteMiddleDown={handleNoteMiddleDown}
           setPreviewHoverNote={setPreviewHoverNote}
           setUseColor2Level={setUseColor2Level}
           setHoveredNoteId={setHoveredNoteId}
           setHoveredConnectionId={setHoveredConnectionId}
           computeNoteNameMemo={computeNoteNameMemo}
-          connections={dynamic.isDynamic ? {} : connections}
+          connections={connections}
           getNotePositionMemo={getNotePositionMemo}
           handleConnectionClickMemo={handleConnectionClickMemo}
           onConnectionColorCycle={handleConnectionColorCycle}
@@ -1527,128 +816,17 @@ function Fretboard({ mode = 'normal' }) {
           setData={setData}
           setConnectionToolbarVisible={setConnectionToolbarVisible}
           setSelectedConnection={setSelectedConnection}
-          /* 播放/静查与导出同视野："显示音符"关 = 只带激活音（ScoreBoard 导出同款） */
-          hideInactiveNotes={playingBoard ? !showNotes : undefined}
           bendPreview={bendPreviewState}
         />
-        {playingIdx !== null && (playSteps.fx || []).map((fxi, k) => {
-          const el = performance.now() - playStartRef.current;
-          if (el < fxi.t0 || el > fxi.t0 + fxi.dur) return null;
-          const frameStates = playSteps.states.filter((_, si) => playSteps.frameOf[si] === fxi.frame);
-          const hintState = frameStates[frameStates.length - 1] || playSteps.states[playingIdx];
-          return (
-            <TransitionFx
-              key={"fxtrack-" + k}
-              prevState={hintState}
-              nextState={hintState}
-              spec={fxi.spec}
-              durationMs={fxi.dur}
-              portalTo={svgElementRef.current}
-            />
-          );
-        })}
-        {playingIdx === 0 && loopWrap > 0 && playSteps.states.length > 1 && playSteps.states[playSteps.states.length - 1] && (
-          // 回环涟漪：末态→首态的差分/复色（deep→pale 这类回环变色不再瞬跳裸切）。
-          // 过渡窗与普通切换同款（transMs 设置）；leadBlank 时首态为空白板，desc 自然无涟漪
-          <TransitionFx
-            key={'loopwrap-' + loopWrap}
-            prevState={playSteps.states[playSteps.states.length - 1]}
-            nextState={playSteps.states[0]}
-            spec={{ technique: null, pairs: [] }}
-            durationMs={Number(animSettings.transMs) > 0 ? Number(animSettings.transMs) : 200}
-            portalTo={svgElementRef.current}
-          />
-        )}
-        {playingIdx !== null && playingIdx > 0 && playSteps.states[playingIdx - 1] && playSteps.states[playingIdx] && !playSteps.sub?.[playingIdx] && (
-          <TransitionFx
-            key={playingIdx}
-            prevState={playSteps.states[playingIdx - 1]}
-            nextState={playSteps.states[playingIdx]}
-            spec={playSteps.specs[playingIdx - 1] || { technique: null, pairs: [] }}
-            durationMs={(() => {
-              // 0 是合法瞬切（DOT 到达边等），不能被默认值吞掉——导出侧 enterOf 同值跳过 fx
-              const tm = playSteps.states[playingIdx - 1]?.transMs;
-              return Number.isFinite(tm) ? tm : (Number(animSettings.transMs) > 0 ? Number(animSettings.transMs) : 200);
-            })()}
-            portalTo={svgElementRef.current}
-          />
-        )}
-        {techMarksG && svgElementRef.current && createPortal(
-          <g className="drag-fx-layer tech-marks">
-            {techMarksG.marks.map((m, i) => {
-              const dx = m.b.x - m.a.x, dy = m.b.y - m.a.y;
-              const len = Math.hypot(dx, dy) || 1;
-              const r = 24;
-              const x1 = m.a.x + dx / len * r, y1 = m.a.y + dy / len * r;
-              const x2 = m.b.x - dx / len * r, y2 = m.b.y - dy / len * r;
-              const stroke = m.tech === 'pre' || m.tech === 'chain' || m.tech === 'bd' ? techMarksG.gold : techMarksG.hint;
-              const dash = m.tech === 'hp' ? '2 4' : (m.tech === 'rt' ? '8 4' : (m.tech === 'chain' ? '2 3' : (m.tech === 'bd' ? '3 3' : undefined)));
-              const hot = hoveredPair && hoveredPair.from === m.from && hoveredPair.to === m.to;
-              return (
-                <g key={i} opacity={hot ? 1 : 0.85}>
-                  <title>{hot ? tf.markDelHot : tf.markDelHint}</title>
-                  {/* 命中层：只做悬停，不拦截点击（拖拽手势/点音不受影响） */}
-                  <line className="tech-hit" x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={16} style={{ pointerEvents: 'stroke' }}
-                    onMouseEnter={() => setHoveredPair({ from: m.from, to: m.to })}
-                    onMouseLeave={() => setHoveredPair(h => (h && h.from === m.from && h.to === m.to ? null : h))} />
-                  <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={hot ? 'var(--app-accent, #f3ba62)' : stroke} strokeWidth={hot ? 4 : 2.5} strokeLinecap="round" strokeDasharray={dash} style={{ pointerEvents: 'none' }} />
-                  {m.tech !== 'pre' && <circle cx={x2} cy={y2} r={4} fill={stroke} style={{ pointerEvents: 'none' }} />}
-                  {m.tech === 'rt' && <circle cx={x1} cy={y1} r={4} fill={stroke} style={{ pointerEvents: 'none' }} />}
-                  {m.tech === 'hp' && <circle cx={x1} cy={y1} r={4} fill="none" stroke={stroke} strokeWidth={2} style={{ pointerEvents: 'none' }} />}
-                  {m.tech === 'pre' && <circle cx={x1} cy={y1} r={5} fill="none" stroke={stroke} strokeWidth={2} style={{ pointerEvents: 'none' }} />}
-                </g>
-              );
-            })}
-          </g>,
-          svgElementRef.current
-        )}
-        {dragFeedbackG && svgElementRef.current && createPortal(
-          <g className="drag-fx-layer" pointerEvents="none">
-            <line
-              x1={dragFeedbackG.fromPos.x} y1={dragFeedbackG.fromPos.y}
-              x2={dragFeedbackG.cur.x} y2={dragFeedbackG.cur.y}
-              stroke={dragFeedbackG.vivid} strokeWidth={3} strokeLinecap="round"
-              strokeDasharray={dragFeedbackG.targetPos ? undefined : '8 6'} opacity={0.85}
-            />
-            <circle cx={dragFeedbackG.cur.x} cy={dragFeedbackG.cur.y} r={7} fill={dragFeedbackG.vivid} />
-            {dragFeedbackG.targetPos && (
-              <circle
-                cx={dragFeedbackG.targetPos.x} cy={dragFeedbackG.targetPos.y} r={CONSTS.circleRadius + 6}
-                fill="none" stroke={dragFeedbackG.vivid} strokeWidth={3} opacity={0.9}
-              />
-            )}
-            {dragFeedbackG.returnReadyPos && (
-              <circle
-                cx={dragFeedbackG.returnReadyPos.x} cy={dragFeedbackG.returnReadyPos.y} r={CONSTS.circleRadius + 6}
-                fill="none" stroke={dragFeedbackG.vivid} strokeWidth={3} opacity={0.75}
-              />
-            )}
-            {dragFeedbackG.armedPos && (
-              <circle
-                cx={dragFeedbackG.armedPos.x} cy={dragFeedbackG.armedPos.y} r={CONSTS.circleRadius + 6}
-                fill="none" stroke={dragFeedbackG.vivid} strokeWidth={3} opacity={0.9}
-                strokeDasharray="6 4"
-              />
-            )}
-            {dragFeedbackG.bendPos && (
-              <circle
-                cx={dragFeedbackG.bendPos.x} cy={dragFeedbackG.bendPos.y} r={CONSTS.circleRadius + 6}
-                fill="none" stroke="var(--app-accent, #f3ba62)" strokeWidth={3} opacity={0.9}
-                strokeDasharray="3 5"
-              />
-            )}
-          </g>,
-          svgElementRef.current
-        )}
-        <FretWindowThumb startFret={view.startFret} endFret={view.endFret}
+        <FretWindowThumb startFret={startFret} endFret={endFret}
           onFretWindowChange={w => {
             // 与指法弹窗同语义：拖长超出可放宽度时不缩小板，改为窗口右滑（右缘顶到，左边删品）
             const stageEl = svgElementRef.current && svgElementRef.current.parentElement;
             if (!stageEl) { setFretWindowMemo(w); return; }
             const capPx = Math.min(stageEl.clientWidth, window.innerWidth - 30) - 28; // 减拖块
             const maxSpan = Math.max(2, Math.floor((capPx - 50) / CONSTS.fretWidth)); // 自然宽 = span*80+50(右缘已裁70)
-            let start = w.start ?? view.startFret;
-            let end = w.end ?? view.endFret;
+            let start = w.start ?? startFret;
+            let end = w.end ?? endFret;
             if (end - start > maxSpan) {
               end = Math.min(22, end);
               start = Math.max(0, end - maxSpan);
@@ -1659,155 +837,53 @@ function Fretboard({ mode = 'normal' }) {
       </figure>
       </div>
 
-      {mode === 'dynamic' && (
-        <DynamicFramesStrip
-          dynamic={dynamic}
-          playingIdx={playingIdx}
-          playSteps={playSteps}
-          previewFrame={previewFrame}
-          previewFrameRef={previewFrameRef}
-          setPreviewFrame={setPreviewFrame}
-          setPlayingIdx={setPlayingIdx}
-          tf={tf}
-        />
-      )}
-
-      {mode === 'dynamic' && (
-      <DynamicToolbar
-        dynamic={{ ...dynamic, newClip: handleNewClip, toggleQ: handleToggleQ }}
-        scheme={schemeName}
-        schemes={COLOR_SCHEMES}
-        onSchemeChange={switchScheme}
-        playing={playingIdx !== null}
-        loopPlay={loopPlay}
-        cumulative={cumulativeView}
-        onToggleCumulative={() => setCumulativeView(v => !v)}
-        transTool={transTool}
-        onToggleTransTool={() => setTransTool(v => !v)}
-        animSettings={animSettings}
-        exporting={exporting}
-        canPlay={playSteps.states.length >= 2 || (playSteps.fx || []).length > 0}
-        displayOptions={{ includeMarkers, showNotes, horizontalCrop, verticalCrop }}
-        onDisplayChange={(key, value) => {
-          if (key === 'includeMarkers') setIncludeMarkers(value);
-          else if (key === 'showNotes') setShowNotes(value);
-          else if (key === 'horizontalCrop') setHorizontalCrop(value);
-          else if (key === 'verticalCrop') setVerticalCrop(value);
-        }}
-        onTogglePlay={() => { playingIdx === null ? startPlaying() : stopPlaying(); }}
-        onToggleLoop={() => setLoopPlay(v => !v)}
-        onCommit={dynamic.commitFrame}
-        onSettingsChange={updateAnimSettings}
-        onExport={exportClip}
-
+      <FretboardMenu
+        selectedColorLevel={selectedColorLevel}
+        selectedColor={selectedColor}
+        inTintMode={inTintMode}
+        onSelectColor={selectColorMemo}
+        onOpenTintPalette={openTintPaletteMemo}
+        onCycleTintColor={cyclePaletteTintColorMemo}
+        onReplaceAllTintNotes={replaceAllTintNotesMemo}
+        enharmonic={enharmonic}
+        onToggleEnharmonic={toggleEnharmonicMemo}
+        onToggleVisibility={toggleVisibilityMemo}
+        connectionMode={connectionMode}
+        connectionPresetId={connectionPresetId}
+        onSelectConnectionPreset={selectConnectionPreset}
+        onSaveSVG={saveSVGMemo}
+        includeMarkers={includeMarkers}
+        setIncludeMarkers={setIncludeMarkers}
+        copyOnly={copyOnly}
+        setCopyOnly={setCopyOnly}
+        showNotes={showNotes}
+        setShowNotes={setShowNotes}
+        horizontalCrop={horizontalCrop}
+        setHorizontalCrop={setHorizontalCrop}
+        verticalCrop={verticalCrop}
+        setVerticalCrop={setVerticalCrop}
+        onReset={resetMemo}
+        rootNote={rootNote}
+        onRootNoteSelect={setRootNote}
+        displayMode={displayMode}
+        setDisplayMode={setDisplayMode}
+        stitchUnify={stitchUnify}
+        setStitchUnify={toggleStitchUnify}
+        stitchUnifyVisible
         t={t}
       />
-      )}
 
-      {(() => {
-        const menuProps = {
-          selectedColorLevel,
-          selectedColor,
-          inTintMode,
-          onSelectColor: selectColorMemo,
-          onOpenTintPalette: openTintPaletteMemo,
-          onCycleTintColor: cyclePaletteTintColorMemo,
-          onReplaceAllTintNotes: replaceAllTintNotesMemo,
-          enharmonic,
-          onToggleEnharmonic: toggleEnharmonicMemo,
-          onToggleVisibility: toggleVisibilityMemo,
-          connectionMode,
-          connectionPresetId,
-          onSelectConnectionPreset: selectConnectionPreset,
-          onSaveSVG: saveSVGMemo,
-          includeMarkers,
-          setIncludeMarkers,
-          copyOnly,
-          setCopyOnly,
-          showNotes,
-          setShowNotes,
-          horizontalCrop,
-          hideDock,
-          setHideDock,
-          setHorizontalCrop,
-          verticalCrop,
-          setVerticalCrop,
-          onReset: resetMemo,
-          rootNote,
-          onRootNoteSelect: setRootNote,
-          displayMode,
-          setDisplayMode,
-          t,
-        };
-        if (mode === 'dynamic') {
-          return (
-            <div className="dynamic-right-panel">
-              <FretboardMenu {...menuProps} allowBendPreset={false} />
-            </div>
-          );
-        }
-        return mode === 'normal' ? (
-          <FretboardMenu
-            {...menuProps}
-            stitchUnify={stitchUnify}
-            setStitchUnify={toggleStitchUnify}
-            stitchUnifyVisible
-          />
-        ) : null;
-      })()}
-
-      {mode === 'normal' && (
-        <StitchDock
-          items={stitchItems}
-          unify={stitchUnify}
-          onRestore={restoreStitch}
-          showToast={showToast}
-          t={t}
-          onReorder={reorderStitch}
-          onRemove={(id) => {
-            const next = loadStitch().filter(it => it.id !== id);
-            persistStitch(next);
-            setStitchItems(next);
-          }}
-          onClear={() => {
-            persistStitch([]);
-            setStitchItems([]);
-          }}
-        />
-      )}
-
-      <FretboardDock
-        hidden={hideDock || mode !== 'dynamic'}
-        clips={clips}
-        clipVersion={dynamic.clipVersion}
-        currentId={dynamic.sessionClip?.id}
-        onLoad={handleLoadClip}
-        onDelete={(clipId) => {
-          deleteClip(clipId);
-          refreshClips();
-          setToastMessage(t.fretboard.toastDeleted);
-          setToastType('success');
-        }}
-        onClear={() => {
-          if (!clips.length) return;
-          if (!window.confirm(t.fretboard.confirmClearDock)) return;
-          clips.forEach(c => deleteClip(c.id));
-          try { localStorage.setItem('fretboard-examples-cleared', '1'); } catch (e) { /* ignore */ }
-          refreshClips();
-          setToastMessage(t.fretboard.toastCleared);
-          setToastType('success');
-        }}
-        onRenamed={refreshClips}
-        onExamples={() => {
-          import('./utils/exampleClips').then(({ ensureExampleClips }) => {
-            const nextClips = ensureExampleClips(true); // 显式要求：清掉"已清空"标记并补回示例
-            setClips(nextClips);
-            showToast(fmt(tf.examplesLoaded, { n: nextClips.length }), 'success');
-          });
-        }}
+      <StitchDock
+        blocks={stitchBlocks}
+        unify={stitchUnify}
+        onRestore={restoreStitch}
+        showToast={showToast}
         t={t}
+        onMoveItem={moveStitch}
+        onMoveToNewBlock={moveStitchToNewBlock}
+        onRemoveItem={removeStitchItemById}
+        onRemoveBlock={removeStitchBlockById}
       />
-      </>
 
       <Toast
         message={toastMessage}

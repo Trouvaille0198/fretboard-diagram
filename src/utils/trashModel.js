@@ -1,4 +1,4 @@
-// 回收站：删除的曲目/动图先存这里，10 天后自动永久清除，期间可还原。
+// 回收站：删除的曲目先存这里，10 天后自动永久清除，期间可还原。
 // 本地（游客态）存 localStorage；登录用户以云端 trash 表为准（本地也留一份兜底）。
 // 云端被删时（SSE 广播 deleted）同样把数据捞回来进本地回收站——否则另一端删了就没法还原。
 import { authUser } from "./authModel.js";
@@ -19,8 +19,8 @@ const trashStore = createBigStore(TRASH_KEY, {
 export const TRASH_TTL = 10 * 24 * 3600 * 1000; // 10 天
 export const TRASH_TTL_DAYS = 10;
 
-// 回收站条目：{ tbl:'charts'|'clips', id, item, at, name }
-// tbl 区分曲目/动图；item 是被删对象的完整数据（还原时直接写回）
+// 回收站条目：{ tbl, id, item, at, name }
+// tbl = 'charts'；item 是被删对象的完整数据（还原时直接写回）。旧数据里可能残留 'clips' 条目，界面不再展示
 function readAll() {
 	const list = trashStore.getSync();
 	return Array.isArray(list) ? list.filter(e => e && e.tbl && e.id) : [];

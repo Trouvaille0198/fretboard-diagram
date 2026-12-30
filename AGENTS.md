@@ -34,9 +34,8 @@
   - 发生核心功能或重要样式调整时同步递增版本号（页面顶栏附有版本水印供对照）。
 - **自动化测试校验（提交前必须全部通过）**：
   - 和弦谱领域模型校验：`node scripts/smoke-chords.mjs`
-  - 动效内核逻辑校验：`node scripts/smoke-core.mjs`
+  - 拼接区领域模型校验：`node scripts/smoke-stitch.mjs`
   - 样式规范校验：`node scripts/lint-css.mjs`（规范细则参见 `STYLE_GUIDE.md`）
-- **UI 冒烟的旧通道**：`scripts/smoke-ui.mjs` 依赖 9223 调试实例，只在用户明确要求运行它时才用；其余一切浏览器操作走 ego browser。
 
 ---
 

@@ -4,6 +4,13 @@ import {
 	loadStitch,
 	persistStitch,
 	newStitchId,
+	normalizeStitchBlocks,
+	findStitchItem,
+	appendStitchItem,
+	removeStitchItem,
+	removeStitchBlock,
+	moveStitchItem,
+	moveStitchItemToNewBlock,
 	stitchCropBox,
 	stitchFrame,
 	stitchLayout,
@@ -119,16 +126,64 @@ console.log("拼接区 stitchModel 冒烟");
 	store.clear();
 	const a = { id: newStitchId(), createdAt: 1, state: mkState(0, 4, ["f1-s1"]), opts: { horizontalCrop: false, verticalCrop: false } };
 	const b = { id: newStitchId(), createdAt: 2, state: mkState(4, 8, ["f5-s1"]), opts: { horizontalCrop: true, verticalCrop: true, includeMarkers: false, showNotes: false } };
-	persistStitch([a]);
-	persistStitch([a, b]);
+	const one = appendStitchItem([], a);
+	persistStitch(one);
+	persistStitch(appendStitchItem(one, b));
 	const loaded = loadStitch();
-	A("存储往返：条目数与内容一致", loaded.length === 2 && loaded[1].id === b.id && loaded[1].opts.includeMarkers === false && loaded[1].state.data["f5-s1"].visibility === "visible");
+	A("存储往返：区块与条目内容一致", loaded.length === 1 && loaded[0].items.length === 2
+		&& loaded[0].items[1].id === b.id && loaded[0].items[1].opts.includeMarkers === false
+		&& loaded[0].items[1].state.data["f5-s1"].visibility === "visible" && !!loaded[0].id);
 	const bak1 = JSON.parse(store.get("fretboard-stitch-bak-1"));
-	A("滚动备份 bak-1 = 上一版内容", Array.isArray(bak1) && bak1.length === 1 && bak1[0].id === a.id);
+	A("滚动备份 bak-1 = 上一版内容", Array.isArray(bak1) && bak1.length === 1 && bak1[0].items.length === 1 && bak1[0].items[0].id === a.id);
 	persistStitch([]);
-	A("清空后可读回空数组", loadStitch().length === 0);
+	A("清空后可读回空表", Array.isArray(loadStitch()) && loadStitch().length === 0);
 	store.set("fretboard-stitch", "not-json{{{");
 	A("坏数据容错（回落空表）", Array.isArray(loadStitch()) && loadStitch().length === 0);
+
+	// 存量单队列数据 → 自动包成一个区块（用户已有的拼接图不丢）
+	store.set("fretboard-stitch", JSON.stringify([a, b]));
+	const migrated = loadStitch();
+	A("旧版条目数组迁移为单区块", migrated.length === 1 && migrated[0].items.length === 2 && migrated[0].items[0].id === a.id);
+	A("迁移不改写条目内容", migrated[0].items[1].opts.showNotes === false && migrated[0].items[1].state.data["f5-s1"].visibility === "visible");
+	A("非数组/空数组 → 空表", normalizeStitchBlocks(null).length === 0 && normalizeStitchBlocks([]).length === 0);
+	A("空区块不落库", normalizeStitchBlocks([{ id: "sb-x", items: [] }]).length === 0);
+	A("坏条目被剔除", normalizeStitchBlocks([{ id: "sb-y", items: [a, null, { id: "z" }] }])[0].items.length === 1);
+}
+
+// 8. 区块操作：默认进最新区块末尾 / 拖到下方新建区块 / 独立删除 / 换位与跨区块移动
+{
+	const mk = (id) => ({ id, createdAt: 1, state: mkState(0, 4, ["f1-s1"]), opts: {} });
+	const ids = (blocks) => blocks.map(b => b.items.map(it => it.id).join(","));
+	let blocks = appendStitchItem([], mk("a"));
+	A("空表加图 → 自动建第一个区块", blocks.length === 1 && blocks[0].items[0].id === "a");
+	blocks = appendStitchItem(blocks, mk("b"));
+	A("新图进最新区块末尾", ids(blocks)[0] === "a,b");
+
+	blocks = moveStitchItemToNewBlock(blocks, "a");
+	A("拖到下方 → 新区块追加在末尾且只含该张", blocks.length === 2 && ids(blocks)[0] === "b" && ids(blocks)[1] === "a");
+	blocks = appendStitchItem(blocks, mk("c"));
+	A("新区块建立后，新图仍进最新区块", ids(blocks)[1] === "a,c");
+
+	const found = findStitchItem(blocks, "c");
+	A("findStitchItem 定位到区块与下标", found && found.block.id === blocks[1].id && found.index === 1 && found.item.id === "c");
+	A("findStitchItem 找不到返回 null", findStitchItem(blocks, "nope") === null);
+
+	const three = [{ id: "sb-1", items: [mk("p"), mk("q"), mk("r")] }];
+	A("同区块换位（前→后）", ids(moveStitchItem(three, "p", "r"))[0] === "q,r,p");
+	A("同区块换位（后→前）", ids(moveStitchItem(three, "r", "p"))[0] === "r,p,q");
+	A("换位：拖到自己身上不动", moveStitchItem(three, "p", "p") === three);
+	A("换位：目标不存在不动", moveStitchItem(three, "p", "zz") === three);
+
+	const two = [{ id: "sb-1", items: [mk("p")] }, { id: "sb-2", items: [mk("q"), mk("r")] }];
+	A("跨区块拖动 → 移入目标位置", ids(moveStitchItem(two, "p", "r")).join("|") === "q,p,r");
+	A("跨区块移动：源区块还剩图则保留", ids(moveStitchItem(two, "q", "p")).join("|") === "q,p|r");
+	A("跨区块移动后源区块清空即消失", moveStitchItem([{ id: "sb-1", items: [mk("p")] }, { id: "sb-2", items: [mk("q")] }], "q", "p").length === 1);
+	A("移除不存在的条目不动", removeStitchItem(blocks, "nope") === blocks);
+
+	A("移除单张：所在区块清空后消失", (() => { const r = removeStitchItem(blocks, "b"); return r.length === 1 && ids(r)[0] === "a,c"; })());
+	A("独立删除区块", (() => { const r = removeStitchBlock(blocks, blocks[1].id); return r.length === 1 && ids(r)[0] === "b"; })());
+	A("删除不存在的区块不动", removeStitchBlock(blocks, "sb-none") === blocks);
+	A("纯函数：不改写入参", ids(blocks).join("|") === "b|a,c");
 }
 
 // 5. 颜色透明度换算

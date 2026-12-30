@@ -189,18 +189,6 @@ import { expandSong, buildEvents, buildPlayPlan } from "../src/utils/chartPlayba
 	const d44 = buildPlayPlan(waltz44, C).items.map(it => it.plan[1].delayMs);
 	A("华尔兹 4/4 强位仍只 0（缺省单位回归）", eq(d44, [30, 14, 14, 14]), JSON.stringify(d44));
 
-	console.log("== 动图 clip 生成 ==");
-	const { buildSongClip } = await import("../src/utils/chartFrames.js");
-	const clipSong = { name: "送别片段", key: C, timeSig: 4, bpm: 80, enharmonic: 1, colorScheme: "navy",
-		measures: [M([{ kind: "chord", chord: chT("1") }, { kind: "chord", chord: chT("4") }, { kind: "chord", chord: chT("1") }, { kind: "chord", chord: chT("5") }])] };
-	const built = buildSongClip(clipSong, C);
-	const clip = built && built.clip;
-	A("4 和弦 4 帧", clip.frames.length === 4 && clip.transitions.length === 3);
-	A("帧数据形状（type/color/visibility）", clip.frames.every(f => Object.values(f.data).every(d => d.type === "note" && d.color && typeof d.color === "object" && d.visibility === "visible")));
-	A("出生色随帧位变化", (() => { const c0 = Object.values(clip.frames[0].data)[0].color.custom, c3 = Object.values(clip.frames[3].data)[0].color.custom; return c0 !== c3; })());
-	A("每帧有 frameTint", clip.frames.every(f => f.frameTint && f.frameTint.custom));
-	A("品窗有效", clip.frames.every(f => f.endFret > f.startFret && f.startFret >= 0 && f.endFret <= 15));
-	A("帧内音符带 noteId 品窗一致", clip.frames.every(f => Object.keys(f.data).every(id => /^(o-s\d|f\d+-s\d)$/.test(id))));
 }
 
 // ===== 变化音（alt）与新质量：maj9/m9/m7-5/dim7 + 7b9b13 这类叠加 =====
@@ -336,12 +324,18 @@ console.log("== chartPack：工程文件往返 ==");
 	const back = unpackChart(packed);
 	// updatedAt 按设计取导入时刻，不参与比较
 	const dropTs = (o) => { delete o.updatedAt; return o; };
+	// 旧数据里的动图配图（image.kind === 'clip'）按设计不再随包往返：比较前两侧都抹掉
+	const dropLegacyClipImages = (song) => {
+		const c = JSON.parse(JSON.stringify(song));
+		c.measures?.forEach(m => m.slots?.forEach(sl => (sl.split || [sl]).forEach(u => { if (u.image?.kind === "clip") delete u.image; })));
+		return c;
+	};
 	delete s.updatedAt; delete back.updatedAt;
-	const diffs = deepDiff(s, back);
+	const diffs = deepDiff(dropLegacyClipImages(s), dropLegacyClipImages(back));
 	A("工程文件往返无差异", diffs.length === 0, diffs.join(" / "));
 	A("调拼写往返:letter/acc 不丢(Gb)", back.key?.letter === 4 && back.key?.acc === -1);
-	A("分享码往返无差异", deepDiff(s, dropTs(unpackChart(chartShareCode(s)))).length === 0);
-	A("裸紧凑 JSON 往返无差异", deepDiff(s, dropTs(unpackChart(JSON.stringify(compactChart(s))))).length === 0);
+	A("分享码往返无差异", deepDiff(dropLegacyClipImages(s), dropTs(dropLegacyClipImages(unpackChart(chartShareCode(s))))).length === 0);
+	A("裸紧凑 JSON 往返无差异", deepDiff(dropLegacyClipImages(s), dropTs(dropLegacyClipImages(unpackChart(JSON.stringify(compactChart(s)))))).length === 0);
 	// 手动换行标记（N 标签）随谱往返：分享码与工程文件两条路都要带上
 	s.measures[5].lineBreak = true;
 	A("换行标记随分享码往返", unpackChart(chartShareCode(s)).measures[5].lineBreak === true);
@@ -353,14 +347,14 @@ console.log("== chartPack：工程文件往返 ==");
 	const btext = packChartsBundle([s, s2]);
 	A("批量包:识别为包且不误判单曲/杂文本", isChartsBundle(btext) && !isChartsBundle(packed) && !isChartsBundle("不是包"));
 	const backs = unpackChartsBundle(btext);
-	A("批量包:两首且首曲逐字段无差异", backs.length === 2 && deepDiff(s, dropTs(backs[0].song)).length === 0);
+	A("批量包:两首且首曲逐字段无差异", backs.length === 2 && deepDiff(dropLegacyClipImages(s), dropTs(dropLegacyClipImages(backs[0].song))).length === 0);
 	A("批量包:第二曲独立成曲(名/默认展示设置)", backs[1].song.name === "第二首" && backs[1].song.figOpts?.mode === "inline");
 	// saveCharts（批量导入的落盘）：同一批内重复内容去重（同 id 同内容不重复入库）；node 下缓存可同步读回
 	const { saveCharts, loadCharts } = await import("../src/utils/chordChartModel.js");
 	const savedOut = saveCharts([s2, s2]);
 	A("批量保存:同批去重且缓存可同步读回", savedOut.length === 1 && savedOut[0].name === "第二首" && loadCharts().some(c => c.name === "第二首"));
 	A("配图被带上（board）", back.measures[0].slots[0].image?.kind === "board" && !!back.measures[0].slots[0].image.frame);
-	A("配图被带上（clip）", back.measures[2].slots[0].image?.id === "clip-xyz");
+	A("旧动图配图引用随打包丢弃", back.measures[2].slots[0].image === undefined);
 	A("小节标色被带上", back.measures[0].tint === "blue");
 	A("反复遍数被带上", back.measures[15].repeatTimes === 3);
 	A("休止/延音不被压成空拍", back.measures[20].slots[0].kind === "rest" && back.measures[20].slots[1].kind === "hold");
@@ -398,55 +392,38 @@ console.log("== chartPack：工程文件往返 ==");
 	A("拍单位 6/8 随工程文件往返", unpackChart(packChart(s68)).timeSigUnit === 8);
 	A("无 tu 的包解码回四分拍（旧包兼容）", unpackChart(chartShareCode({ ...s68, timeSigUnit: 4 })).timeSigUnit === 4);
 
-	// ===== 动图配图内嵌：只存 id 的话换台机器就是悬空引用 =====
-	console.log("== chartPack：动图配图内嵌 ==");
-	const { buildSongClip } = await import("../src/utils/chartFrames.js");
-	const chT2 = (t) => chordFromDegreeToken(t);
-	const M2 = (slots) => ({ id: "m-" + Math.random().toString(36).slice(2, 6), section: null, lyrics: "", repeatStart: false, endBar: "single", house: null, slots });
-	const clipSong = { name: "动图源", key: C, timeSig: 4, bpm: 80, enharmonic: 1, colorScheme: "navy",
-		measures: [M2([{ kind: "chord", chord: chT2("1") }, { kind: "chord", chord: chT2("4") }, { kind: "chord", chord: chT2("5") }, { kind: "chord", chord: chT2("6m") }]),
-			M2([{ kind: "chord", chord: chT2("2m") }, { kind: "chord", chord: chT2("5") }, { kind: "chord", chord: chT2("1") }, { kind: "chord", chord: chT2("4") }])] };
-	const realClip = buildSongClip(clipSong, C).clip; // 8 帧 + 过渡，真实形状
-	// 给谱子挂上：一个真 clip 引用 + 一个 board 帧（字段带全：frameTint/displayMode/rootNote/visibility）
+	// ===== 板面配图内嵌：帧数据随文件走，换台机器也在 =====
+	console.log("== chartPack：板面配图内嵌 ==");
+	// 给谱子挂上：一个旧动图配图引用（已无渲染入口）+ 一个 board 帧（字段带全：frameTint/displayMode/rootNote/visibility）
 	const withMedia = JSON.parse(JSON.stringify(s));
-	withMedia.measures[0].slots[0].image = { kind: "clip", id: realClip.id };
-	withMedia.measures[0].slots[1].image = { kind: "clip", id: "clip-xyz" }; // 本机没有的引用：保持原样不崩
-	withMedia.measures[0].slots[2].image = { kind: "board", frame: {
+	withMedia.measures[0].slots[0].image = { kind: "clip", id: "clip-legacy" };
+	withMedia.measures[0].slots[1].image = { kind: "board", frame: {
 		data: { "f1-s3": { type: "note", color: { name: "navy", custom: "rgb(204, 224, 250)" }, color2: null, visibility: "visible" },
 			"o-s0": { type: "note", color: { name: "gold", custom: "rgb(243, 186, 98)" }, color2: { name: "blue", custom: "rgb(61, 139, 255)" }, visibility: "transparent" } },
 		startFret: 0, endFret: 12, enharmonic: 1, displayMode: "note", rootNote: 0, visibility: "transparent",
 		frameTint: { name: "navy", custom: "rgb(204, 224, 250)" } } };
-	const mediaPacked = packChart(withMedia, { clips: [realClip] });
+	const mediaPacked = packChart(withMedia);
 	const bundle = unpackChartBundle(mediaPacked);
-	const clipBack = bundle.clips.find(c => c.id === realClip.id);
-	A("内嵌 clip 随文件带回", !!clipBack);
-	A("clip 深比较一致（帧/过渡/名字/时间戳）", clipBack && deepDiff(realClip, clipBack).length === 0,
-		clipBack ? deepDiff(realClip, clipBack).join(" / ") : "missing");
-	A("帧数与过渡数不缩水", clipBack && clipBack.frames.length === realClip.frames.length && clipBack.transitions.length === realClip.transitions.length);
-	A("音符颜色逐字段还原", (() => {
-		const f0 = clipBack.frames[0], r0 = realClip.frames[0];
-		const id0 = Object.keys(r0.data)[0];
-		return JSON.stringify(f0.data[id0]) === JSON.stringify(r0.data[id0]);
-	})());
 	A("board 帧整帧还原（含 frameTint/color2/各元数据）", (() => {
-		const orig = withMedia.measures[0].slots[2].image.frame;
-		const back = unpackChartBundle(packChart(withMedia, { clips: [realClip] })).song.measures[0].slots[2].image.frame;
+		const orig = withMedia.measures[0].slots[1].image.frame;
+		const back = bundle.song.measures[0].slots[1].image.frame;
 		return JSON.stringify(back) === JSON.stringify(orig);
 	})());
-	A("本机没有的 clip 引用原样保留（不虚构数据）", bundle.song.measures[0].slots[1].image?.id === "clip-xyz");
-	A("谱体本身往返仍一致（含新配图字段）", (() => {
-		const b2 = unpackChartBundle(packChart(withMedia, { clips: [realClip] })).song;
-		delete withMedia.updatedAt; delete b2.updatedAt;
-		return deepDiff(withMedia, b2).length === 0;
+	A("旧动图配图引用随打包丢弃（不再产出悬空引用）", bundle.song.measures[0].slots[0].image === undefined);
+	A("解包不再带 clips", !("clips" in bundle));
+	A("谱体本身往返仍一致（板面配图保留）", (() => {
+		const strip = (song) => {
+			const c = JSON.parse(JSON.stringify(song));
+			delete c.updatedAt;
+			c.measures?.forEach(m => m.slots?.forEach(sl => (sl.split || [sl]).forEach(u => { if (u.image?.kind === "clip") delete u.image; })));
+			return c;
+		};
+		return deepDiff(strip(withMedia), strip(unpackChartBundle(packChart(withMedia)).song)).length === 0;
 	})());
-	// raw 兜底：clip 带未知顶层键 / 帧带未知字段 → 原样保存，不丢
-	const weirdClip = { ...JSON.parse(JSON.stringify(realClip)), futureField: { a: 1 } };
-	const weirdBack = unpackChartBundle(packChart(withMedia, { clips: [weirdClip] })).clips.find(c => c.id === realClip.id);
-	A("未知字段的 clip 原样带回（raw 兜底）", weirdBack && JSON.stringify(weirdBack.futureField) === '{"a":1}' && deepDiff(weirdClip, weirdBack).length === 0);
-	// 尺寸：内嵌 8 帧动图 + board 帧之后的真实增量
+	// 尺寸：board 帧内嵌之后的真实增量
 	const noMediaSize = Buffer.byteLength(packed, "utf8");
 	const mediaSize = Buffer.byteLength(mediaPacked, "utf8");
-	console.log(`   尺寸：纯谱 ${noMediaSize} B → +8帧动图×1 +board×1 +悬空引用 = ${mediaSize} B（内嵌增量 ${(mediaSize - noMediaSize)} B）`);
+	console.log(`   尺寸：纯谱 ${noMediaSize} B → +board×1 = ${mediaSize} B（内嵌增量 ${(mediaSize - noMediaSize)} B）`);
 	A("版本过新时报错而不是静默出错谱", (() => {
 		const bad = JSON.stringify({ ...compactChart(s), v: 99 });
 		try { unpackChart(bad); return false; } catch (e) { return /版本/.test(e.message); }
@@ -461,7 +438,7 @@ console.log("== chartPack：工程文件往返 ==");
 	const altSong = JSON.parse(JSON.stringify(s));
 	altSong.measures[0].slots[1] = { kind: "chord", chord: { degree: 5, acc: 0, quality: "7", bass: null, alt: ["b9", "b13"] } };
 	altSong.measures[0].slots[2] = { kind: "chord", chord: { degree: 2, acc: 0, quality: "m7-5", bass: null } };
-	const altBack = unpackChart(packChart(altSong, { clips: [realClip] }));
+	const altBack = unpackChart(packChart(altSong));
 	A("变化音随工程文件往返", eq(altBack.measures[0].slots[1].chord.alt, ["b9", "b13"]));
 	A("新质量 m7-5 随工程文件往返", altBack.measures[0].slots[2].chord.quality === "m7-5");
 	// MusicXML <degree> 往返：7b9b13 进出一致；新质量 kind 映射往返

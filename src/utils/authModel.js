@@ -45,19 +45,13 @@ export async function logout() {
 	emit();
 }
 
-// ===== 登录时的数据交接（谱子 charts + 动图堆 clips）=====
+// ===== 登录时的数据交接（谱子 charts）=====
 // 谱子不在这里合并：拉全量云端列表，交给对账（chordChartModel.diffCharts 按 id + 内容哈希比对）——
 // 本地独有的 / 内容与云端不同的谱由用户决定去留（TopNav 弹窗），不再「本机整体覆盖云端」或「云端整体覆盖本地」
 export async function pullCloudCharts() {
 	const c = await api("GET", "/charts");
 	return c.items || [];
 }
-// 动图堆：按版本号合并（同 id 新者胜；云端更新且本机没有更新的版本 → 保留云端），不询问
-export async function mergeClipsToCloud(localClips) {
-	const l = await api("POST", "/clips/merge", { items: localClips || [], force: false });
-	return l.items || [];
-}
-
 // 曲目增删改的云端镜像（登录时才走）。失败绝不静默：顶栏亮红点提示"云同步失败"，
 // 否则服务端重启/换库/token 失效时用户以为在云端，实际全部丢——历史上因此出过数据事故
 let cloudFailTimer = null;

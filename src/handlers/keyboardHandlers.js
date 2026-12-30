@@ -24,13 +24,9 @@ export function createKeyboardHandler(params) {
         setMousePosition,
         setPreviewHoverNote,
         setUseColor2Level,
-        dynamic,
-        deleteHoveredPair,
         toggleVisibility,
         reset,
         saveSVG,
-        copyGif,
-        copyUnionSnapshot,
         selectedColorLevel,
         selectConnectionPreset,
         stitchAdd,
@@ -38,134 +34,61 @@ export function createKeyboardHandler(params) {
     } = params;
 
     return (event) => {
-        // Ctrl+Shift+C：动态页=复制并帧快照（累积态终帧 PNG，色深浅=加入顺序）；
-        // 普通模式=复制拼接图（拼接区为空时静默无事发生）
+        // Ctrl+Shift+C：复制拼接图（最新区块；拼接区为空时静默无事发生）
         if (event.ctrlKey && event.shiftKey && event.code === 'KeyC') {
             event.preventDefault();
-            if (copyUnionSnapshot && dynamic?.isDynamic) {
-                copyUnionSnapshot();
-            } else if (stitchCopy) {
+            if (stitchCopy) {
                 stitchCopy();
             }
             return;
         }
 
-        // Ctrl+C 复制：动态模式(≥2帧)=GIF 到剪贴板；其余=SVG
+        // Ctrl+C 复制：SVG
         if (event.ctrlKey && event.code === 'KeyC' && !event.shiftKey) {
             event.preventDefault();
-            if (copyGif && dynamic?.isDynamic) { // 动态页一律复制动图（单帧带技法/前置也可导出）
-                copyGif();
-            } else if (saveSVG) {
+            if (saveSVG) {
                 saveSVG();
             }
             return;
         }
 
-        // 动态编辑态：退格/Delete 优先删悬停的技法标注线；无悬停线则熄灭悬停的激活音（与普通模式退格同语义）
-        if (dynamic?.isDynamic && dynamic.viewMode === 'edit' && !event.ctrlKey && !event.altKey && !event.shiftKey
-            && (event.code === 'Backspace' || event.code === 'Delete')) {
-            if (deleteHoveredPair && deleteHoveredPair()) { event.preventDefault(); return; }
-            if (hoveredNoteId && dynamic.extinguishNote && dynamic.extinguishNote(hoveredNoteId)) { event.preventDefault(); return; }
-            return;
-        }
-
-        // 动态模式逐帧跳转：←/→ 边界停；编辑态 A/D 循环绕回（首帧←D=末帧，末帧 D→=首帧）
-        if (dynamic?.isDynamic && !event.ctrlKey && !event.altKey && !event.shiftKey
-            && (event.code === 'ArrowLeft' || event.code === 'ArrowRight'
-                || (dynamic.viewMode === 'edit' && (event.code === 'KeyA' || event.code === 'KeyD')))) {
-            event.preventDefault();
-            if (dynamic.gotoFrame) {
-                const dir = (event.code === 'ArrowRight' || event.code === 'KeyD') ? 1 : -1;
-                if (event.code === 'KeyA' || event.code === 'KeyD') {
-                    const n = Number(dynamic.frameCount) || 0;
-                    if (n > 0) dynamic.gotoFrame((dynamic.editIdx + dir + n) % n);
-                } else {
-                    dynamic.gotoFrame(dynamic.editIdx + dir);
-                }
-            }
-            return;
-        }
-
-        // 动态编辑模式屏蔽连线快捷键（画线功能在动图编辑中让位给拖拽滑弦）
-        if (dynamic?.isDynamic && !event.ctrlKey && !event.altKey && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyS'].includes(event.code)) {
-            return;
-        }
-
-        // Q 进入/退出动态编辑模式（普通画图=帧1）
-        if (!event.ctrlKey && !event.altKey && !event.shiftKey && event.code === 'KeyQ') {
-            event.preventDefault();
-            if (dynamic?.toggleQ) {
-                dynamic.toggleQ();
-            }
-            return;
-        }
-
-        // Ctrl+S：动态编辑=整图保存到动图堆；普通模式=当前板面加入拼接区
+        // Ctrl+S：当前板面加入拼接区（最新区块末尾）
         if (event.ctrlKey && event.code === 'KeyS') {
             event.preventDefault();
-            if (dynamic?.isDynamic) {
-                if (dynamic.viewMode === 'edit' && dynamic.persistClip) {
-                    dynamic.persistClip();
-                }
-                return;
-            }
             if (stitchAdd) {
                 stitchAdd();
             }
             return;
         }
 
-
-        // Ctrl+Shift+Z 重做（预览模式屏蔽）
+        // Ctrl+Shift+Z 重做
         if (event.ctrlKey && event.shiftKey && event.code === 'KeyZ') {
             event.preventDefault();
-            if (dynamic?.isDynamic) {
-                if (dynamic.viewMode === 'edit' && dynamic.redoStep && dynamic.redoStep()) return;
-                return; // 预览态不重做
-            }
             if (redo) {
                 redo();
             }
             return;
         }
 
-        // Ctrl+Z 撤销：动图编辑态=帧内撤销；预览态屏蔽；普通模式=编辑器撤销
+        // Ctrl+Z 撤销
         if (event.ctrlKey && event.code === 'KeyZ' && !event.shiftKey) {
             event.preventDefault();
-            if (dynamic?.isDynamic) {
-                if (dynamic.viewMode === 'edit' && dynamic.undoStep && dynamic.undoStep()) return;
-                return;
-            }
             undo();
             return;
         }
 
-        // Esc 取消进行中的技法标注
-        if (event.code === 'Escape' && dynamic?.isDynamic && (dynamic.pendingFrom || dynamic.hasPairs)) {
-            event.preventDefault();
-            if (dynamic.cancelMarking) {
-                dynamic.cancelMarking();
-            }
-            return;
-        }
-
-        // Z 切换可见性（动图页屏蔽）
+        // Z 切换可见性
         if (!event.ctrlKey && !event.altKey && !event.shiftKey && event.code === 'KeyZ') {
             event.preventDefault();
-            if (dynamic?.isDynamic) return;
             if (toggleVisibility) {
                 toggleVisibility();
             }
             return;
         }
 
-        // Ctrl+D：动图编辑态=当前帧还原为上一帧状态（第1帧无动作）；预览态屏蔽；普通模式=重置
+        // Ctrl+D：重置
         if (event.ctrlKey && event.code === 'KeyD' && !event.shiftKey) {
             event.preventDefault();
-            if (dynamic?.isDynamic) {
-                if (dynamic.viewMode === 'edit' && dynamic.revertToPrevFrame) dynamic.revertToPrevFrame();
-                return;
-            }
             if (reset) {
                 reset();
             }

@@ -2,9 +2,6 @@
    token 表在 css/tokens-base.css；新增域样式进对应分区文件或组件旁 CSS（见 STYLE_GUIDE）。 */
 @import './css/tokens-base.css';
 @import './css/menu-panel.css';
-@import './css/seq-score.css';
-@import './css/timeline.css';
-@import './css/dynamic.css';
 @import './css/topnav.css';
 @import './css/chords.css';
 @import './css/songs.css';
