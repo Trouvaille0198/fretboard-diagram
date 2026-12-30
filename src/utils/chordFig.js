@@ -185,8 +185,13 @@ export function figSvg(fig, opts = {}) {
 	const compact = !!opts.compact;
 	const horizontal = opts.orientation === "h";
 	const th = Object.assign({
-		line: "rgba(230,237,242,0.5)", fret: "rgba(230,237,242,0.28)",
-		dot: "#e8eef4", ink: "#0d141a", link: "rgba(243,186,98,0.8)",
+		line: "var(--cc-fig-line)",
+		fret: "var(--cc-fig-fret)",
+		dot: "var(--cc-fig-dot)",
+		ink: "var(--cc-fig-ink)",
+		link: "var(--cc-fig-link)",
+		bend: "var(--cc-fig-bend)",
+		fretNum: "var(--cc-fig-fretnum)",
 	}, opts.theme);
 	const nFrets = fig.window || 4;
 	const showNut = fig.startFret <= 1;
@@ -306,17 +311,18 @@ export function figSvg(fig, opts = {}) {
 		if (arrowDirection === "start" || arrowDirection === "both") arrowAt("start");
 	});
 	// (闷音/空弦不画 ×/○ —— 传统黑点图不带圈叉标记;闷音直接不显示)
-	// 推弦记号：从本音圆点伸向弦轴方向的斜出直箭头（终点无圆点）——跟指板上的推弦同几何，按横竖图转置。
-	// 方向 dir 是弦号增量（+1 向大弦号 / -1 向小弦号），在 pt(fo,so) 里 so 随 string 递增，横竖两向天然转置。
+	// 推弦记号：从本音圆点平滑弯折 90° 指向推弦方向的 J 形弧线箭头（终点无圆点）——与主指板同几何，按横竖图转置。
 	const stringSpacing = G.cellS;
 	const pO = pt(0, 0), pF = pt(1, 0), pS = pt(0, stringSpacing);
 	const fretUnit = { x: pF.x - pO.x, y: pF.y - pO.y };
 	const stringUnit = { x: (pS.x - pO.x) / stringSpacing, y: (pS.y - pO.y) / stringSpacing };
+	const bendColor = th.bend || th.link;
+	const bendStroke = (1.20 * cell / 9).toFixed(2);
 	fig.points.forEach(p => {
 		if (!p.bend) return;
 		const c = posOf(p);
-		const g = bendGlyph({ cx: c.x, cy: c.y, r: dotR(p), stringSpacing, dir: p.bend, fretUnit, stringUnit });
-		svg += `<g class="chord-bend" data-bend-dir="${p.bend}"><path d="${g.d}" fill="none" stroke="${th.link}" stroke-width="${linkStroke}" stroke-linecap="round" opacity="0.95"/><polygon points="${g.points}" fill="${th.link}" opacity="0.95"/></g>`;
+		const g = bendGlyph({ cx: c.x, cy: c.y, r: dotR(p), stringSpacing, fretSpacing: cellF, dir: p.bend, fretUnit, stringUnit });
+		svg += `<g class="chord-bend" data-bend-dir="${p.bend}"><path d="${g.d}" fill="none" stroke="${bendColor}" stroke-width="${bendStroke}" stroke-linecap="round" opacity="0.96"/><polygon points="${g.points}" fill="${bendColor}" opacity="0.96"/></g>`;
 	});
 	// 点 + 度数(点径=格距固定比例);划音幽灵起点不画圈——只留箭头指向目标音（用户要求起点音不展示）
 	fig.points.forEach(p => {
@@ -339,12 +345,12 @@ export function figSvg(fig, opts = {}) {
 				// 升降号用 dy 抬到数字中线附近(两者高度差的 0.35),第二个 tspan 用 dy 回到基线
 				const fsD = r * 1.8, fsA = r * 1.05;
 				const lift = (0.35 * (fsD - fsA)).toFixed(2);
-				svg += `<text x="${x.toFixed(2)}" y="${(y + fsD * 0.36).toFixed(2)}" font-weight="700" fill="${th.ink}" text-anchor="middle">` +
+				svg += `<text x="${x.toFixed(2)}" y="${(y + fsD * 0.36).toFixed(2)}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" fill="${th.ink}" text-anchor="middle">` +
 					`<tspan font-size="${fsA.toFixed(2)}" dy="-${lift}">${acc[1]}</tspan><tspan font-size="${fsD.toFixed(2)}" dy="${lift}">${acc[2]}</tspan></text>`;
 			} else {
 				// 字号按字数顶满点径不溢出:单字 1.9r(大写高≈点径 2/3),双字 1.5r(最宽的 #4 墨迹宽≈点径 85%),更多按比例缩
 				const fs = r * (label.length === 1 ? 1.9 : label.length === 2 ? 1.5 : 3 / label.length);
-				svg += `<text x="${x.toFixed(2)}" y="${(y + fs * 0.36).toFixed(2)}" font-size="${fs.toFixed(2)}" font-weight="700" fill="${th.ink}" text-anchor="middle">${label}</text>`;
+				svg += `<text x="${x.toFixed(2)}" y="${(y + fs * 0.36).toFixed(2)}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="${fs.toFixed(2)}" font-weight="700" fill="${th.ink}" text-anchor="middle">${label}</text>`;
 			}
 		}
 	});
@@ -372,15 +378,15 @@ export function figSvg(fig, opts = {}) {
 			const center = (i + 0.5) * cellF; // 品轴格距(拉宽时≠弦轴)
 			let anchor;
 			if (horizontal) {
-				// h(琴头在左):品数在网格下方——基线沉到边缘音白点底(spanS+rDeg)+0.5c,字顶(基线上方 0.42c)才清得开白点
-				const o = pt(center, spanS + rDeg + 0.50 * cell);
+				// h(琴头在左):品数在网格下方——留出充足呼吸间隙，避免贴近 6 弦音符白点
+				const o = pt(center, spanS + rDeg + 0.58 * cell);
 				anchor = { x: o.x, y: o.y, ta: "middle" };
 			} else {
 				// v(琴头上):品数在网格左侧,退到边缘音白点(rDeg)之外再留间隙;x=弦轴负向外偏, y=品轴中心(+文字垂直居中补偿)
 				const o = pt(center + 0.19 * cell, -(rDeg + 0.10 * cell));
 				anchor = { x: o.x, y: o.y, ta: "end" };
 			}
-			svg += `<text x="${anchor.x.toFixed(2)}" y="${anchor.y.toFixed(2)}" font-size="${fs}" font-weight="600" fill="${th.dot}" text-anchor="${anchor.ta}">${fig.startFret + i}</text>`;
+			svg += `<text x="${anchor.x.toFixed(2)}" y="${anchor.y.toFixed(2)}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="${fs}" font-weight="600" fill="${th.fretNum || th.dot}" text-anchor="${anchor.ta}">${fig.startFret + i}</text>`;
 		}
 	}
 let s = svg;

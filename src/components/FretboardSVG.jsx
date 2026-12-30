@@ -299,7 +299,7 @@ export const FretboardSVG = React.memo(function FretboardSVG({
         ))}
       </g>
 
-      {/* 推弦记号：单音斜出直箭头（终点无圆点），画在音符下层使线身从圆周长出；pointerEvents=none 穿透到音符 */}
+      {/* 推弦记号：单音 J 形弧线弯折箭头（终点无圆点），画在音符下层使线身从圆周长出；pointerEvents=none 穿透到音符 */}
       <g className="bends" pointerEvents="none">
         {notes.map(note => {
           const noteData = data[note.id];
@@ -308,10 +308,10 @@ export const FretboardSVG = React.memo(function FretboardSVG({
           const s = stringIndexOf(note.id);
           if (s == null) return null;
           const dir = normalizeBendDir(s, noteData.bend.dir);
-          const g = bendGlyph({ cx: note.x, cy: note.y, r: CONSTS.circleRadius, stringSpacing: CONSTS.stringSpacing, dir });
+          const g = bendGlyph({ cx: note.x, cy: note.y, r: CONSTS.circleRadius, stringSpacing: CONSTS.stringSpacing, fretSpacing: CONSTS.fretWidth, dir });
           return (
             <g key={`bend-${note.id}`} className="bend-mark" data-note={note.id} data-dir={dir}>
-              <path d={g.d} fill="none" stroke={BEND_COLOR} strokeWidth="3" strokeLinecap="round" />
+              <path d={g.d} fill="none" stroke={BEND_COLOR} strokeWidth="2.2" strokeLinecap="round" />
               <polygon points={g.points} fill={BEND_COLOR} />
             </g>
           );
@@ -320,10 +320,10 @@ export const FretboardSVG = React.memo(function FretboardSVG({
           const s = stringIndexOf(note.id);
           if (s == null) return null;
           const dir = normalizeBendDir(s, bendPreview.dir);
-          const g = bendGlyph({ cx: note.x, cy: note.y, r: CONSTS.circleRadius, stringSpacing: CONSTS.stringSpacing, dir });
+          const g = bendGlyph({ cx: note.x, cy: note.y, r: CONSTS.circleRadius, stringSpacing: CONSTS.stringSpacing, fretSpacing: CONSTS.fretWidth, dir });
           return (
-            <g key="bend-preview" className="bend-mark-preview" opacity="0.5">
-              <path d={g.d} fill="none" stroke={BEND_COLOR} strokeWidth="3" strokeDasharray="5 4" strokeLinecap="round" />
+            <g key="bend-preview" className="bend-mark-preview" opacity="0.55">
+              <path d={g.d} fill="none" stroke={BEND_COLOR} strokeWidth="2.2" strokeDasharray="4 3" strokeLinecap="round" />
               <polygon points={g.points} fill={BEND_COLOR} />
             </g>
           );

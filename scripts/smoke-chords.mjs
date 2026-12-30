@@ -733,7 +733,7 @@ console.log("== chordChartModel：插入一拍（全曲整体后移） ==");
 	// 调随小节走(G 大调下同一把 Am 的音变 2/4/6);不给 key 不崩、退化为素点(FigView 必须透传 key 才有度数)
 	// 度数文本:带升降号的度数拆成两个 tspan(升降号小、数字大),这里剥标签取纯文本
 	const degTexts = (s) => [...s.matchAll(/<text [^>]*font-weight="700"[^>]*>(.*?)<\/text>/g)].map(m => m[1].replace(/<[^>]+>/g, ""));
-	const dotRadii = (s) => [...s.matchAll(/<circle [^>]*r="([\d.]+)" fill="#e8eef4"\/>/g)].map(m => m[1]);
+	const dotRadii = (s) => [...s.matchAll(/<circle [^>]*r="([\d.]+)" fill="(?:var\(--cc-fig-dot\)|#e8eef4)"\/>/g)].map(m => m[1]);
 	const sC = figSvg(fa, { degMode: "chord" }), sS = figSvg(fa, { degMode: "scale", key: KEY });
 	// b3:升降号 tspan 字号明显小于数字 tspan(1.05r vs 1.8r),数字比原先双字同号(1.5r)更大
 	const b3 = /<tspan font-size="([\d.]+)"[^>]*>b<\/tspan><tspan font-size="([\d.]+)"[^>]*>3<\/tspan>/.exec(sC);
@@ -1158,20 +1158,29 @@ console.log("== 推弦标记：方向规则 / 画板写入 / 和弦小图渲染 
 		t = Math.max(0, Math.min(1, t));
 		return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 	};
-	// 推弦层在圆点下层：线身在本音圆内的部分被不透明圆点盖住，只量圆外可见段的墨迹；
-	// 箭头三角整体在圆外（含对本音圆也有正间隙），对其他所有圆也有正间隙
+	// 推弦层在圆点下层：弧形线身在本音圆内的部分被不透明圆点盖住，采样圆外可见段墨迹；
+	// 燕尾箭头整体在圆外（含对本音圆也有正间隙），对其他所有圆也有正间隙
 	const glyphClearance = (g, r, strokeW, dots, selfC) => {
-		const dx = g.bx.x - g.s.x, dy = g.bx.y - g.s.y, fx = g.s.x - selfC.x, fy = g.s.y - selfC.y;
-		const a = dx * dx + dy * dy, b = 2 * (fx * dx + fy * dy), c = fx * fx + fy * fy - r * r;
-		const sq = Math.sqrt(Math.max(0, b * b - 4 * a * c));
-		const lo = Math.max(0, Math.min(1, (-b + sq) / (2 * a)));
-		const v0 = { x: g.s.x + dx * lo, y: g.s.y + dy * lo };
-		const tri = [g.e, g.p1, g.p2];
+		const samples = [];
+		for (let i = 0; i <= 32; i++) {
+			const t = i / 32, u = 1 - t;
+			samples.push({
+				x: u * u * u * g.s.x + 3 * u * u * t * g.c1.x + 3 * u * t * t * g.c2.x + t * t * t * g.bx.x,
+				y: u * u * u * g.s.y + 3 * u * u * t * g.c1.y + 3 * u * t * t * g.c2.y + t * t * t * g.bx.y,
+			});
+		}
+		const poly = [g.e, g.p1, g.p2];
 		let minGap = Infinity;
 		for (const d of dots) {
-			const isSelf = d.x === selfC.x && d.y === selfC.y;
-			if (!isSelf) minGap = Math.min(minGap, distSeg({ x: d.x, y: d.y }, v0, g.bx) - strokeW / 2 - d.r);
-			for (let i = 0; i < 3; i++) minGap = Math.min(minGap, distSeg({ x: d.x, y: d.y }, tri[i], tri[(i + 1) % 3]) - d.r);
+			const isSelf = Math.hypot(d.x - selfC.x, d.y - selfC.y) < 1e-3;
+			if (!isSelf) {
+				for (let i = 0; i < samples.length - 1; i++) {
+					const a = samples[i], b = samples[i + 1];
+					if (Math.hypot(a.x - selfC.x, a.y - selfC.y) < r && Math.hypot(b.x - selfC.x, b.y - selfC.y) < r) continue;
+					minGap = Math.min(minGap, distSeg({ x: d.x, y: d.y }, a, b) - strokeW / 2 - d.r);
+				}
+			}
+			for (let i = 0; i < poly.length; i++) minGap = Math.min(minGap, distSeg({ x: d.x, y: d.y }, poly[i], poly[(i + 1) % poly.length]) - d.r);
 		}
 		return minGap;
 	};
@@ -1185,24 +1194,24 @@ console.log("== 推弦标记：方向规则 / 画板写入 / 和弦小图渲染 
 					const p0 = pt(0, 0), pf = pt(1, 0), ps = pt(0, cellS);
 					const fretUnit = { x: pf.x - p0.x, y: pf.y - p0.y };
 					const stringUnit = { x: (ps.x - p0.x) / cellS, y: (ps.y - p0.y) / cellS };
-					const r = (deg ? 0.42 : 0.40) * cell, strokeW = 1.5 * cell / 9;
+					const r = (deg ? 0.42 : 0.40) * cell, strokeW = 1.20 * cell / 9;
 					const dots = [];
 					for (let s = 0; s < 6; s++) for (let f = 0; f < window; f++) dots.push({ ...pt((f + 0.5) * cellF, s * cellS), r });
 					for (const dir of [-1, 1]) {
 						const si = dir === -1 ? 1 : 0;
 						const c = pt(0.5 * cellF, si * cellS);
-						const g = bendGlyph({ cx: c.x, cy: c.y, r, stringSpacing: cellS, dir, fretUnit, stringUnit });
+						const g = bendGlyph({ cx: c.x, cy: c.y, r, stringSpacing: cellS, fretSpacing: cellF, dir, fretUnit, stringUnit });
 						const gap = glyphClearance(g, r, strokeW, dots, { x: c.x, y: c.y });
 						minFigInkGap = Math.min(minFigInkGap, gap);
 						if (size >= 112) minScoreInkGap = Math.min(minScoreInkGap, gap);
 					}
 				}
-	// 指板（FretboardSVG）：弦距 60、品距 80、圆半径 20、线宽 3，满布邻弦/邻品音符也不压
+	// 指板（FretboardSVG）：弦距 60、品距 80、圆半径 20、线宽 2.2，满布邻弦/邻品音符也不压
 	{
-		const r = CONSTS.circleRadius, S = CONSTS.stringSpacing, strokeW = 3, dots = [];
-		for (let s = 0; s < 6; s++) for (let f = -2; f <= 2; f++) dots.push({ x: f * CONSTS.fretWidth, y: s * S, r });
+		const r = CONSTS.circleRadius, S = CONSTS.stringSpacing, F = CONSTS.fretWidth, strokeW = 2.2, dots = [];
+		for (let s = 0; s < 6; s++) for (let f = -2; f <= 2; f++) dots.push({ x: f * F, y: s * S, r });
 		for (const [si, dir] of [[0, 1], [1, -1], [1, 1], [5, -1]]) {
-			const g = bendGlyph({ cx: 0, cy: si * S, r, stringSpacing: S, dir });
+			const g = bendGlyph({ cx: 0, cy: si * S, r, stringSpacing: S, fretSpacing: F, dir });
 			minBoardInkGap = Math.min(minBoardInkGap, glyphClearance(g, r, strokeW, dots, { x: 0, y: si * S }));
 		}
 	}

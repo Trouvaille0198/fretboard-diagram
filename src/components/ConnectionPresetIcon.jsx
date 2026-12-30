@@ -31,8 +31,8 @@ export function ConnectionPresetIcon({ presetId, width = 30, height = 16 }) {
   if (presetId === 'bend') {
     return (
       <svg width={width} height={height} viewBox={viewBox} aria-hidden="true" focusable="false">
-        <path d="M12.5 14.5 L22 4.5" {...strokeProps} />
-        <path d="M23.2 3.2 L18.2 5.5 L21.2 8.1 z" fill="currentColor" stroke="none" />
+        <path d="M5 13 C 16.5 13, 20.5 10.2, 20.5 5.2" {...strokeProps} />
+        <path d="M20.5 1.2 L17.3 6.5 L23.7 6.5 Z" fill="currentColor" stroke="none" />
       </svg>
     );
   }
