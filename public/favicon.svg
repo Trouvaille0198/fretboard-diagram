@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="60 78 372 372" width="372" height="372">
   <defs>
     <clipPath id="pick"><path d="M256 100C330 100 392 120 392 180C392 270 300 428 256 428C212 428 120 270 120 180C120 120 182 100 256 100Z"/></clipPath>
-    <mask id="f">
-      <rect width="512" height="512" fill="#fff"/>
-      <g fill="none" stroke="#000" stroke-width="32" stroke-linecap="round"><path d="M205 178V338"/><path d="M205 178H311"/><path d="M205 246H289"/></g>
+    <mask id="f" maskUnits="userSpaceOnUse" x="-60" y="-60" width="640" height="640">
+      <rect x="-60" y="-60" width="640" height="640" fill="#fff"/>
+      <g fill="none" stroke="#000" stroke-width="32" stroke-linecap="round"><path d="M205 178H425"/><path d="M205 246H425"/></g>
+      <path d="M189,178 H221 L221.00,308.74 A11.99,11.99 0 0 1 198.65,314.79L198.65,316.60L197.45,314.39L196.25,312.15L195.05,309.89L193.85,307.59L192.65,305.27L191.45,302.91L190.64,300.80 A11.99,11.99 0 0 1 189.00,294.75 Z" fill="#000"/>
+      <circle cx="205" cy="178" r="16" fill="#000"/>
     </mask>
   </defs>
   <g transform="rotate(-8 256 256)" mask="url(#f)">
