@@ -364,6 +364,34 @@
     display: flex;
 }
 
+/* 指法图编辑弹窗是深色面板（两个主题共用同一张深色板）。它内部消费的页面主题 token 必须钉回深色值：
+   亮色主题下实测板面幽灵音符标签变成深字压深板（--text-color 翻成深墨色）、侧栏描边几乎看不见。
+   值与 tokens-base.css 的 :root 保持一致，改 token 时同步这里。 */
+.figbe-box {
+    --text-color: rgba(232, 239, 244, 0.74);
+    --background-color: #080e12;
+    --app-text: #e8eff4;
+    --app-text-muted: rgba(232, 239, 244, 0.74);
+    --app-text-soft: rgba(232, 239, 244, 0.50);
+    --app-accent-text: #ffe1ac;
+    --app-border: rgba(150, 200, 230, 0.13);
+    --app-border-strong: rgba(180, 218, 232, 0.28);
+    --app-line: rgba(150, 200, 230, 0.13);
+    --app-line-soft: rgba(150, 200, 230, 0.08);
+    --app-line-strong: rgba(180, 218, 232, 0.28);
+    --cc-text: #dfe7ee;
+    --cc-accent: #f3ba62;
+    --cc-accent-text: #ffe1ac;
+}
+
+/* 亮色主题的通用 .button 覆写（白渐变）会把弹窗里的按钮变成白药丸，压回深色面板的样式 */
+html[data-theme="light"] .figbe-box .button {
+    background: color-mix(in srgb, #fff 4%, transparent);
+    border-color: var(--app-border);
+    color: var(--app-text-muted);
+    box-shadow: none;
+}
+
 .figbe {
     display: flex;
     flex-direction: column;

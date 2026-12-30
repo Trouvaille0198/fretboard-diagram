@@ -19,6 +19,8 @@
     --app-text: #e8eff4;
     --app-text-muted: rgba(232, 239, 244, 0.74);
     --app-text-soft: rgba(232, 239, 244, 0.50);
+    /* 最弱一级正文（登录弹窗底部说明等）；原来只有 var() 回退值，现在正式定义 */
+    --app-text-dim: #7d93a3;
     --app-accent: #f3ba62;
     --app-accent-strong: #de9d42;
     --app-accent-warm: #f7cf8d;
@@ -136,6 +138,9 @@ html[data-theme="light"] {
     --app-warning: #8a5a12;
     /* 强调底上的字：亮色强调色 #b4690e 上白字只有 4.25:1、黑字 #10161c 只有 4.45:1，纯黑才到 4.94:1 */
     --app-ink-on-accent: #000;
+    /* 弱正文与危险色：深色主题的值在亮底上分别只有 3.19:1（--app-text-dim 回退）与 2.4:1（--app-danger） */
+    --app-text-dim: #5a6b7a;
+    --app-danger: #c0392b;
     --app-shadow-lg: 0 24px 56px rgba(53, 84, 115, 0.18), 0 0 0 1px rgba(60, 88, 116, 0.08);
     --app-shadow-md: 0 14px 32px rgba(53, 84, 115, 0.14), 0 0 0 1px rgba(60, 88, 116, 0.08);
     /* 强调色文字：深色主题的 #ffe1ac 在白底上几乎看不见（顶栏当前页签就中招），亮色改用深金 */
@@ -704,7 +709,7 @@ g.note>text {
 }
 
 html[data-theme="light"] .ui-act.danger:hover:not(:disabled) {
-    color: #c0392b;
+    color: var(--app-danger);
 }
 
 .ui-act:disabled {

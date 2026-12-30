@@ -68,7 +68,7 @@
 }
 
 .login-error {
-    color: #ff8a80;
+    color: var(--app-danger);
     font-size: 12.5px;
     line-height: 1.4;
 }
@@ -82,7 +82,8 @@
     font-weight: 600;
     cursor: pointer;
     background: var(--app-accent, #3d8bff);
-    color: #fff;
+    /* 强调底是金色 #f3ba62，白字只有 1.75:1；深色墨字 10.8:1（亮色主题 --app-ink-on-accent 覆写为纯黑） */
+    color: var(--app-ink-on-accent, #10161c);
     transition: filter 0.15s;
 }
 
@@ -110,7 +111,7 @@
 .login-note {
     margin: 10px 0 0;
     font-size: 11px;
-    color: var(--app-text-dim, #7d93a3);
+    color: var(--app-text-dim);
     line-height: 1.55;
     text-align: center;
 }
