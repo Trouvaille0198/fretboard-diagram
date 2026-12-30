@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useLanguage, fmt, zh } from "../i18n";
 import { LoginModal } from "./LoginModal";
 import { Toast } from "./Toast";
+import { IconSliders, IconUser, IconPower, IconAlert } from "./icons";
 import { authUser, logout, onAuthChange, pullCloudCharts, subscribeCloud } from "../utils/authModel";
 import { loadCharts, persistCharts, saveCharts, diffCharts, toLocalCopy, LOCAL_SUFFIX } from "../utils/chordChartModel";
 import { onSyncStatus, pullAll, flushOutbox, resetCursors, forgetQueued, outboxPending } from "../utils/syncEngine";
@@ -190,8 +191,7 @@ export function TopNav({ mode }) {
 						{syncBadge.text}
 					</button>
 				) : null}
-				<button className="top-nav-icon cc-prefs-btn" title={tr.prefsTip}
-					onClick={e => { e.stopPropagation(); setPrefsOpen(v => !v); }}>⚙</button>
+				<button className="top-nav-icon cc-prefs-btn" title={tr.prefsTip} onClick={e => { e.stopPropagation(); setPrefsOpen(v => !v); }}><IconSliders /></button>
 				{prefsOpen ? (
 					<div className="cc-prefs" onClick={e => e.stopPropagation()}>
 						<div className="cc-prefs-ver">v1.1.1</div>
@@ -203,12 +203,12 @@ export function TopNav({ mode }) {
 				) : null}
 				{user ? (
 					<span className="top-nav-user" title={user + (cloudFail ? tr.cloudOfflineNote : "")}>
-						{cloudFail ? <span className="top-nav-cloudfail" title={tr.cloudOfflineTip}>⚠</span> : null}
+						{cloudFail ? <span className="top-nav-cloudfail" title={tr.cloudOfflineTip}><IconAlert size={14} /></span> : null}
 						<span className="top-nav-user-name">{user}</span>
-						<button className="top-nav-icon" onClick={() => setLogoutAsk(true)} title={tr.logout}>⏻</button>
+						<button className="top-nav-icon" onClick={() => setLogoutAsk(true)} title={tr.logout}><IconPower /></button>
 					</span>
 				) : (
-					<button className="top-nav-icon" onClick={() => setLoginOpen(true)} title={tr.loginBtn}>👤</button>
+					<button className="top-nav-icon" onClick={() => setLoginOpen(true)} title={tr.loginBtn}><IconUser /></button>
 				)}
 				{loginOpen ? (
 					<LoginModal onLoggedIn={() => setLoginOpen(false)} onGuest={() => {}} onClose={() => setLoginOpen(false)} />

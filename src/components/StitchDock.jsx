@@ -4,24 +4,13 @@ import { ScoreBoard } from './ScorePieces';
 import { stitchLayout, unifyStitchState } from '../utils/stitchModel';
 import { copyStitchImage, downloadStitchImage } from '../utils/stitchExport';
 import { CANVAS_COLORS } from '../colorConfig';
+import { IconCopy, IconDownload, IconTrash } from './icons';
 
 // 拼接区悬浮舱（普通图片模式）：右上角 FAB，hover 展开实时拼接预览
 // 预览 = DOM 版拼接画布（各段按指板坐标上下对齐、段间分割线），
 // 复制/下载 = stitchExport 离屏逐段 renderBoardImage → canvas 合成 PNG（与预览同一套布局数据，所见即所得）
 // 区块：多张图按区块分组，各自独立复制 / 下载 / 删除；把图拖到面板底部的落点即单独成立一个新区块
 // unify（统一色系）= 渲染期重涂（unifyStitchState），条目快照数据不动，勾/取消即时切换（按区块各自判定）
-
-// 区块动作图标（同一套 15px 线性图标，描边粗细一致；文案在 title / aria-label）
-const ICON = { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
-function IconCopy() {
-  return <svg {...ICON}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>;
-}
-function IconDownload() {
-  return <svg {...ICON}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>;
-}
-function IconTrash() {
-  return <svg {...ICON}><polyline points="3 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></svg>;
-}
 
 // 单段预览：外框=裁剪后的窗口（vb），内嵌整板 svg 按偏移推移——
 // CSS 宽高与 viewBox 严格同比，映射 1:1，无 letterbox，多段间像素级对齐。
@@ -80,14 +69,14 @@ function StitchBlock({ block, index, unify, L, busy, onCopy, onDownload, onRemov
           <em>{L('count', block.items.length)}</em>
         </span>
         <div className="stitch-block-actions">
-          <button className="stitch-act" disabled={!!busyKind} onClick={() => onCopy(block, layout)} title={L('copy')} aria-label={L('copy')}>
+          <button className="ui-act" disabled={!!busyKind} onClick={() => onCopy(block, layout)} title={L('copy')} aria-label={L('copy')}>
             {busyKind === 'copy' ? <i className="stitch-spin" /> : <IconCopy />}
           </button>
-          <button className="stitch-act" disabled={!!busyKind} onClick={() => onDownload(block, layout)} title={L('downloadTitle')} aria-label={L('downloadTitle')}>
+          <button className="ui-act" disabled={!!busyKind} onClick={() => onDownload(block, layout)} title={L('downloadTitle')} aria-label={L('downloadTitle')}>
             {busyKind === 'download' ? <i className="stitch-spin" /> : <IconDownload />}
           </button>
           <button
-            className="stitch-act danger"
+            className="ui-act danger"
             disabled={!!busyKind}
             onClick={() => {
               if (!window.confirm(L('removeBlockConfirm', block.items.length))) return;

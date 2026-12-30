@@ -1,0 +1,7 @@
+/* icons.css —— 统一图标集的布局基线（描边/尺寸由组件属性决定，布局归 CSS） */
+
+.ui-icon {
+    display: inline-block;
+    vertical-align: -0.15em;
+    flex: none;
+}

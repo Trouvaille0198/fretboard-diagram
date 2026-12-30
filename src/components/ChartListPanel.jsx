@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { fmt, zh } from "../i18n";
+import { IconPlus, IconUpload, IconDownload, IconTrash, IconCopy, IconEdit, IconX } from "./icons";
 
 // 曲目面板：一处看全部谱子（名称/调/拍号/速度/小节数/更新时间），并就地新建、重命名、复制、删除、导入导出。
 // 之前这些只能挤在工具行「⋯」菜单里的一个 <select>，且预览态不可用——所以看起来像"没有曲目列表"。
@@ -45,10 +46,10 @@ export function ChartListPanel({ charts, currentId, onOpen, onNew, onDuplicate, 
 				</div>
 				<div className="cc-modal-body">
 					<div className="cc-songs-actions">
-						<button className="button sm accent" onClick={onNew}>＋ {ts.newSong}</button>
-						<button className="button sm" onClick={onImport}>⇪ {ts.importBtn}</button>
+						<button className="button sm accent" onClick={onNew}><IconPlus /> {ts.newSong}</button>
+						<button className="button sm" onClick={onImport}><IconUpload /> {ts.importBtn}</button>
 						<button className="button sm" onClick={onImportCode}>{ts.importCode}</button>
-						{onTrash ? <button className="button sm" onClick={onTrash} title={ts.trashTip}>🗑 {ts.trashBtn}</button> : null}
+						{onTrash ? <button className="button sm" onClick={onTrash} title={ts.trashTip}><IconTrash /> {ts.trashBtn}</button> : null}
 						{/* 勾选框不常驻：点「批量管理」进入勾选模式，行首才出现勾选框（退出即收） */}
 						{page && onToggleSel ? (
 							<button className={`button sm${selMode ? " accent" : ""}`} onClick={onToggleSelMode}
@@ -73,7 +74,7 @@ export function ChartListPanel({ charts, currentId, onOpen, onNew, onDuplicate, 
 									<button className="button sm" onClick={onSelectAll}>{ts.selectAll}</button>
 									<button className="button sm" onClick={onClearSel}>{ts.clearSel}</button>
 									<span className="cc-flex" />
-									<button className="button sm accent" disabled={!sel || !sel.size} onClick={onExportSel}>⇩ {ts.batchExport}</button>
+									<button className="button sm accent" disabled={!sel || !sel.size} onClick={onExportSel}><IconDownload /> {ts.batchExport}</button>
 									<button className="button sm danger" disabled={!sel || !sel.size} onClick={onDeleteSel}>{ts.batchDel}</button>
 								</div>
 							) : null}
@@ -124,18 +125,13 @@ export function ChartListPanel({ charts, currentId, onOpen, onNew, onDuplicate, 
 											</div>
 										</div>
 										<div className="cc-song-btns" onClick={e => e.stopPropagation()}>
-											<button className="button sm" title={ts.rename}
-												onClick={() => { setEditingId(c.id); setDraft(c.name || ""); }}>✎</button>
-											<button className="button sm" title={ts.duplicate}
-												onClick={() => onDuplicate(c.id)}>⧉</button>
+											<button className="ui-act" title={ts.rename} aria-label={ts.rename} onClick={() => { setEditingId(c.id); setDraft(c.name || ""); }}><IconEdit /></button>
+											<button className="ui-act" title={ts.duplicate} aria-label={ts.duplicate} onClick={() => onDuplicate(c.id)}><IconCopy /></button>
 											{c.localOnly && onUpload ? (
-												<button className="button sm" title={ts.uploadOne}
-													onClick={() => onUpload(c.id)}>⇧</button>
+												<button className="ui-act" title={ts.uploadOne} aria-label={ts.uploadOne} onClick={() => onUpload(c.id)}><IconUpload /></button>
 											) : null}
-											<button className="button sm" title={ts.exportOne}
-												onClick={() => onExport(c.id)}>⇩</button>
-											<button className="button sm danger" title={ts.delSong}
-												onClick={() => onDelete(c.id)}>✕</button>
+											<button className="ui-act" title={ts.exportOne} aria-label={ts.exportOne} onClick={() => onExport(c.id)}><IconDownload /></button>
+											<button className="ui-act danger" title={ts.delSong} aria-label={ts.delSong} onClick={() => onDelete(c.id)}><IconX /></button>
 										</div>
 									</div>
 									);

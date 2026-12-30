@@ -299,7 +299,8 @@
     gap: 12px;
     flex-wrap: wrap;
     margin-top: 4px;
-    color: var(--app-text-soft);
+    /* 亮色主题下 --app-text-soft 落在行底色上只有 3.82:1，提到 muted（4.5:1 以上） */
+    color: var(--app-text-muted);
     font-size: var(--app-fs-sm);
 }
 
@@ -309,12 +310,20 @@
 
 .cc-song-btns {
     display: flex;
-    gap: 5px;
+    gap: 2px;
     flex: none;
 }
 
-.cc-song-btns .button {
-    min-width: 32px;
-    padding: 0 8px;
+/* 窄屏：信息占满一行，动作另起一行靠右——挤在一行会把曲名压到只剩几个字、meta 竖成一列 */
+@media (max-width: 640px) {
+    .cc-song-row {
+        flex-wrap: wrap;
+        row-gap: 6px;
+    }
+
+    .cc-song-btns {
+        flex: 1 1 100%;
+        justify-content: flex-end;
+    }
 }
 

@@ -132,6 +132,10 @@ html[data-theme="light"] {
     --app-text: #162736;
     --app-text-muted: rgba(22, 39, 54, 0.82);
     --app-text-soft: rgba(22, 39, 54, 0.60);
+    /* 警示色文字：深色主题的 #f3ba62 落在亮底上只有 1.37:1（「本地」徽标实测），亮色改用深金 */
+    --app-warning: #8a5a12;
+    /* 强调底上的字：亮色强调色 #b4690e 上白字只有 4.25:1、黑字 #10161c 只有 4.45:1，纯黑才到 4.94:1 */
+    --app-ink-on-accent: #000;
     --app-shadow-lg: 0 24px 56px rgba(53, 84, 115, 0.18), 0 0 0 1px rgba(60, 88, 116, 0.08);
     --app-shadow-md: 0 14px 32px rgba(53, 84, 115, 0.14), 0 0 0 1px rgba(60, 88, 116, 0.08);
     /* 强调色文字：深色主题的 #ffe1ac 在白底上几乎看不见（顶栏当前页签就中招），亮色改用深金 */
@@ -476,8 +480,33 @@ main {
 
 /* Fretboard diagram */
 
-g.note.transparent:hover {
+/* 未放置（transparent）态：只把圆圈压到 0.3，标签保持可读——
+   整组 opacity 会连标签一起压到 0.22~0.30 alpha（实测对比度 1.9:1 / 1.7:1，低于 WCAG 4.5:1） */
+g.note.transparent {
     opacity: 1;
+}
+
+g.note.transparent>circle,
+g.note.transparent>.note-secondary-fill {
+    opacity: 0.3;
+}
+
+g.note.transparent>text {
+    fill: color-mix(in srgb, var(--text-color) 68%, transparent);
+}
+
+html[data-theme="light"] g.note.transparent>text {
+    /* 亮色板底是 #edf3f9（不是纯白），66% 实测只有 3.64:1，78% 才到 5.0:1 */
+    fill: color-mix(in srgb, var(--text-color) 78%, transparent);
+}
+
+g.note.transparent:hover>circle,
+g.note.transparent:hover>.note-secondary-fill {
+    opacity: 1;
+}
+
+g.note.transparent:hover>text {
+    fill: var(--text-color);
 }
 
 g.note {
@@ -502,25 +531,19 @@ g.note.hidden {
     opacity: 0;
 }
 
-g.note.transparent {
-    opacity: 0.3;
-}
 
-/* transparent 状态下，文字保持完全不透明，并保持原有颜色 */
-g.note.transparent>text {
-    opacity: 1;
-    /* 确保文字颜色不被透明状态影响 */
-    color: inherit;
-}
-
-/* 当toggle处于hidden状态时，强制trans note显示为0.3透明度 */
+/* toggle=hidden + trans 色：同样只压圆圈（0.5），标签保持可读 */
 g.note.force-transparent {
-    opacity: 0.5 !important; /* lint-allow-important 对抗 SVG/JS 内联样式（CSS 赢内联的唯一手段） */
+    opacity: 1 !important; /* lint-allow-important 对抗 SVG/JS 内联样式（CSS 赢内联的唯一手段） */
 }
 
-/* force-transparent 状态下，文字保持完全不透明 */
+g.note.force-transparent>circle,
+g.note.force-transparent>.note-secondary-fill {
+    opacity: 0.5;
+}
+
 g.note.force-transparent>text {
-    opacity: 1 !important; /* lint-allow-important 对抗 SVG/JS 内联样式（CSS 赢内联的唯一手段） */
+    fill: color-mix(in srgb, var(--text-color) 68%, transparent);
 }
 
 g.note.visible {
@@ -651,6 +674,42 @@ g.note>text {
     z-index: 1;
     overflow-x: auto;
     box-sizing: border-box;
+}
+
+/* ghost 图标按钮：全站行内动作的统一基线（拼接区区块动作、曲目行操作共用）——
+   命中区 28px，图标用 .ui-icon；危险动作只在 hover 变色 */
+.ui-act {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--app-text-soft);
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease;
+}
+
+.ui-act:hover:not(:disabled) {
+    background: var(--app-sheen);
+    color: var(--app-text);
+}
+
+.ui-act.danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--app-danger) 14%, transparent);
+    color: var(--app-danger);
+}
+
+html[data-theme="light"] .ui-act.danger:hover:not(:disabled) {
+    color: #c0392b;
+}
+
+.ui-act:disabled {
+    opacity: 0.4;
+    cursor: default;
 }
 
 /* Main menu layout */

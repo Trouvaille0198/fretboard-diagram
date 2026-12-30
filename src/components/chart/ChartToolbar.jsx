@@ -4,6 +4,7 @@ import { KeyPicker } from "../KeyPicker";
 import { UiSelect } from "../UiSelect";
 import { keyPcOf, keySpellOf, keyLabelText, FIG_SIZES } from "../../utils/chordChartModel";
 import { effectiveEnharmonic } from "../../utils/chordLib";
+import { IconArrowLeft, IconMore, IconDownload, IconUpload, IconLink, IconPlus, IconX, IconSliders, IconCaret } from "../icons";
 
 const PC_KEY = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
@@ -65,13 +66,11 @@ export function ChartToolbar({
 				<div className="cc-tabs-row">
 					{shared ? (
 						<nav className="cc-tooltabs">
-							<span className="cc-share-banner">🔗 {ts.sharedView}</span>
+							<span className="cc-share-banner"><IconLink /> {ts.sharedView}</span>
 						</nav>
 					) : (
 						<nav className="cc-tooltabs">
-							<button className="cc-songs-btn cc-songs-icon" onClick={onGoSongList} title={ts.songsTip}>
-								←
-							</button>
+							<button className="cc-songs-btn cc-songs-icon" onClick={onGoSongList} title={ts.songsTip}><IconArrowLeft /></button>
 							<button className={toolTab === "preview" ? "on" : ""} onClick={() => setToolTab("preview")}>
 								{ts.tabPreview}
 							</button>
@@ -82,14 +81,7 @@ export function ChartToolbar({
 					)}
 
 					<div className="cc-score-meta">
-						<button
-							className={`cc-settings-btn${settingsOpen ? " on" : ""}`}
-							title={ts.settingsTip}
-							onClick={() => setSettingsOpen((v) => !v)}
-						>
-							⚙ {keyLabelText(song.key?.letter ?? keySpellOf(song.key?.root ?? 0).letter, song.key?.acc ?? 0, !!song.key?.minor)} ·{" "}
-							{song.timeSig ?? 4}/{song.timeSigUnit === 8 ? 8 : 4} · ♩={song.bpm ?? 72}
-						</button>
+						<button className={`cc-settings-btn${settingsOpen ? " on" : ""}`} title={ts.settingsTip} onClick={() => setSettingsOpen((v) => !v)}><IconSliders size={14} /> {keyLabelText(song.key?.letter ?? keySpellOf(song.key?.root ?? 0).letter, song.key?.acc ?? 0, !!song.key?.minor)} ·{" "} {song.timeSig ?? 4}/{song.timeSigUnit === 8 ? 8 : 4} · ♩={song.bpm ?? 72}</button>
 						<button
 							className={`cc-compact-btn${compactView ? " on" : ""}`}
 							title={ts.compactTip}
@@ -243,58 +235,34 @@ export function ChartToolbar({
 					<span className="cc-flex" />
 
 					{shared ? (
-						<button className="button sm accent" onClick={onAdoptShared} title={ts.sharedSaveTip}>
-							⬇ {ts.sharedSave}
-						</button>
+						<button className="button sm accent" onClick={onAdoptShared} title={ts.sharedSaveTip}><IconDownload /> {ts.sharedSave}</button>
 					) : null}
 
 					{editing ? (
 						<>
 							<span className="cc-more-wrap">
-								<button
-									className="button sm cc-more-btn"
-									onClick={() => setMenuOpen((v) => !v)}
-									title={ts.more}
-								>
-									⋯
-								</button>
+								<button className="button sm cc-more-btn" onClick={() => setMenuOpen((v) => !v)} title={ts.more}><IconMore /></button>
 								{menuOpen ? (
 									<div className="cc-menu" onClick={() => setMenuOpen(false)}>
 										<button className="cc-menu-item" onClick={onGoSongList}>
 											{ts.songsTitle}…
 										</button>
-										<button className="cc-menu-item" onClick={onNewSong}>
-											＋ {ts.newSong}
-										</button>
-										<button className="cc-menu-item danger" onClick={() => { setMenuOpen(false); onRemoveSong(); }}>
-											✕ {ts.delSong}
-										</button>
+										<button className="cc-menu-item" onClick={onNewSong}><span className="cc-menu-lead"><IconPlus /> {ts.newSong}</span></button>
+										<button className="cc-menu-item danger" onClick={() => { setMenuOpen(false); onRemoveSong(); }}><span className="cc-menu-lead"><IconX /> {ts.delSong}</span></button>
 										<div className="cc-menu-sep" />
-										<button className="cc-menu-item" onClick={onExportChart}>
-											⇩ {ts.exportPack}<small>.fbchart</small>
-										</button>
-										<button className="cc-menu-item" disabled={!!exportingFormat} onClick={onExportPng}>
-											⇩ {ts.exportImage ?? "导出图片"}<small>.png</small>
-										</button>
-										<button className="cc-menu-item" disabled={!!exportingFormat} onClick={onExportPdf}>
-											⇩ {ts.exportPdf ?? "导出 PDF"}<small>.pdf</small>
-										</button>
-										<button className="cc-menu-item" onClick={() => fileRef.current?.click()}>
-											⇪ {ts.importBtn}<small>.fbchart / .musicxml</small>
-										</button>
+										<button className="cc-menu-item" onClick={onExportChart}><span className="cc-menu-lead"><IconDownload /> {ts.exportPack}</span><small>.fbchart</small></button>
+										<button className="cc-menu-item" disabled={!!exportingFormat} onClick={onExportPng}><span className="cc-menu-lead"><IconDownload /> {ts.exportImage ?? "导出图片"}</span><small>.png</small></button>
+										<button className="cc-menu-item" disabled={!!exportingFormat} onClick={onExportPdf}><span className="cc-menu-lead"><IconDownload /> {ts.exportPdf ?? "导出 PDF"}</span><small>.pdf</small></button>
+										<button className="cc-menu-item" onClick={() => fileRef.current?.click()}><span className="cc-menu-lead"><IconUpload /> {ts.importBtn}</span><small>.fbchart / .musicxml</small></button>
 										<button className="cc-menu-item" onClick={onPromptImportCode}>
 											{ts.importCode}
 										</button>
-										<button className="cc-menu-item" onClick={() => { setMenuOpen(false); onShareLink(); }}>
-											🔗 {ts.shareLinkMenu}
-										</button>
+										<button className="cc-menu-item" onClick={() => { setMenuOpen(false); onShareLink(); }}><span className="cc-menu-lead"><IconLink /> {ts.shareLinkMenu}</span></button>
 										<div className="cc-menu-sep" />
 										<button className="cc-menu-item" onClick={onShareChart}>
 											{ts.copyCode}
 										</button>
-										<button className="cc-menu-item" onClick={onExportXml}>
-											⇩ {ts.exportXml}<small className="cc-menu-warn">{ts.lossyWarn}</small>
-										</button>
+										<button className="cc-menu-item" onClick={onExportXml}><span className="cc-menu-lead"><IconDownload /> {ts.exportXml}</span><small className="cc-menu-warn">{ts.lossyWarn}</small></button>
 									</div>
 								) : null}
 							</span>
@@ -366,31 +334,17 @@ export function ChartToolbar({
 						</button>
 					) : null}
 					<span className="cc-flex" />
-					<button className="button sm" onClick={onShareLink} title={ts.shareLinkTip}>
-						🔗 {ts.shareLinkBtn}
-					</button>
+					<button className="button sm" onClick={onShareLink} title={ts.shareLinkTip}><IconLink /> {ts.shareLinkBtn}</button>
 					<button className="button sm" onClick={onShareChart} title={ts.shareCodeTip}>
 						{ts.shareBtn}
 					</button>
 					<span className="cc-more-wrap">
-						<button
-							className="button sm accent cc-export-btn"
-							onClick={() => setPreviewExportOpen((v) => !v)}
-							title={ts.exportPackTip}
-						>
-							⇩ {ts.exportBtn} ▾
-						</button>
+						<button className="button sm accent cc-export-btn" onClick={() => setPreviewExportOpen((v) => !v)} title={ts.exportPackTip}><IconDownload /> {ts.exportBtn} <IconCaret /></button>
 						{previewExportOpen ? (
 							<div className="cc-menu" onClick={() => setPreviewExportOpen(false)}>
-								<button className="cc-menu-item" onClick={onExportChart}>
-									⇩ {ts.exportPack}<small>.fbchart</small>
-								</button>
-								<button className="cc-menu-item" disabled={!!exportingFormat} onClick={onExportPng}>
-									⇩ {ts.exportImage ?? "导出图片"}<small>.png</small>
-								</button>
-								<button className="cc-menu-item" disabled={!!exportingFormat} onClick={onExportPdf}>
-									⇩ {ts.exportPdf ?? "导出 PDF"}<small>.pdf</small>
-								</button>
+								<button className="cc-menu-item" onClick={onExportChart}><span className="cc-menu-lead"><IconDownload /> {ts.exportPack}</span><small>.fbchart</small></button>
+								<button className="cc-menu-item" disabled={!!exportingFormat} onClick={onExportPng}><span className="cc-menu-lead"><IconDownload /> {ts.exportImage ?? "导出图片"}</span><small>.png</small></button>
+								<button className="cc-menu-item" disabled={!!exportingFormat} onClick={onExportPdf}><span className="cc-menu-lead"><IconDownload /> {ts.exportPdf ?? "导出 PDF"}</span><small>.pdf</small></button>
 							</div>
 						) : null}
 					</span>

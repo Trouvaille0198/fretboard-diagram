@@ -266,6 +266,33 @@
     gap: 1px;
 }
 
+/* 菜单项：图标 + 文案绑成一个 flex 项，右侧 <small> 仍贴右（图标单独成项会被 space-between 甩到最左） */
+.cc-menu-lead {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+/* 分享只读页：保存到曲库是唯一主操作，导出降为次级（两个实心主按钮并列会互相抢） */
+/* 选择器要带上 .button.sm 才压得过 .cc-page .button.sm.accent（0,4,0） */
+.cc-page:has(.cc-share-banner) .button.sm.cc-export-btn {
+    background: var(--app-bg-secondary);
+    border-color: var(--app-border);
+    color: var(--app-text-muted);
+    font-weight: 400;
+}
+
+.cc-page:has(.cc-share-banner) .button.sm.cc-export-btn:hover:not(:disabled) {
+    border-color: var(--app-border-strong);
+    background: color-mix(in srgb, var(--app-text) 8%, transparent);
+    color: var(--app-text);
+}
+
+html[data-theme="light"] .cc-page:has(.cc-share-banner) .button.sm.cc-export-btn {
+    color: var(--app-text-muted);
+}
+
 .cc-menu-item {
     display: flex;
     align-items: center;
@@ -1986,6 +2013,9 @@
     border-radius: var(--cc-radius-sm);
     width: 26px;
     height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .cc-modal-x:hover {

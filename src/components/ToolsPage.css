@@ -2,6 +2,11 @@
 
 .tools-page {
     max-width: 980px;
+    /* .app-main 是 flex 行容器：不写 min-width:0 时，660px 的琴键会把整页撑到 729px 宽，
+       窄屏上卡片右缘被裁掉、琴键右半够不着 */
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box; /* width:100% + 左右 padding 不写 border-box 会再撑出 32px */
     margin: 0 auto;
     padding: 22px 16px 40px;
 }

@@ -1,5 +1,6 @@
 // 和弦谱应用内对话框（prompt / confirm / alert / choose / share，从 ChordChartView 拆出）
 import React from "react";
+import { IconX } from "../icons";
 
 export function ChartDialog({ dialog, setDialog, inputRef, ts }) {
 	if (!dialog) return null;
@@ -14,9 +15,7 @@ export function ChartDialog({ dialog, setDialog, inputRef, ts }) {
 			<div className="cc-modal cc-dialog">
 				<div className="cc-modal-head">
 					<span className="cc-modal-title">{dialog.title}</span>
-					<button className="cc-modal-x" onClick={() => setDialog(null)}>
-						✕
-					</button>
+					<button className="cc-modal-x" onClick={() => setDialog(null)}><IconX /></button>
 				</div>
 				<div className="cc-modal-body">
 					{dialog.type === "prompt" ? (

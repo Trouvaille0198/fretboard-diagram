@@ -188,44 +188,6 @@
     gap: 2px;
 }
 
-.stitch-act {
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--app-text-soft);
-    cursor: pointer;
-    transition: background 0.16s ease, color 0.16s ease;
-}
-
-.stitch-act svg {
-    display: block;
-}
-
-.stitch-act:hover:not(:disabled) {
-    background: var(--app-sheen);
-    color: var(--app-text);
-}
-
-.stitch-act.danger:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--app-danger) 14%, transparent);
-    color: var(--app-danger);
-}
-
-html[data-theme="light"] .stitch-act.danger:hover:not(:disabled) {
-    color: #c0392b;
-}
-
-.stitch-act:disabled {
-    opacity: 0.4;
-    cursor: default;
-}
-
 .stitch-spin {
     width: 13px;
     height: 13px;

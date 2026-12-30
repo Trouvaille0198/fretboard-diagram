@@ -34,7 +34,11 @@
     font-weight: 600;
 }
 
+/* 主按钮 hover 必须把强调底色写回来：通用 .button.sm:hover 的灰底与本规则同特异性，
+   不写就只剩 filter，主按钮一悬停就变灰、看着像次级按钮 */
 .cc-page .button.sm.accent:hover:not(:disabled) {
+    background: var(--cc-accent);
+    border-color: var(--cc-accent);
     filter: brightness(1.06);
     color: var(--app-ink-on-accent);
 }
@@ -47,10 +51,6 @@
 .cc-page .button.sm.danger:hover:not(:disabled) {
     background: color-mix(in srgb, var(--app-danger) 12%, transparent);
     border-color: var(--app-danger);
-}
-
-html[data-theme="light"] .cc-page .button.sm.accent {
-    color: #ffffff;
 }
 
 html[data-theme="light"] .cc-page .cc-score {

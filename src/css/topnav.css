@@ -98,8 +98,8 @@
 
 .top-nav-ver {
     font-size: var(--app-fs-2xs);
-    color: var(--app-text-soft);
-    opacity: 0.7;
+    /* 原来 --app-text-soft × 0.7 实测只有 2.5~2.9:1；版本号也是正文，按 4.5:1 走 */
+    color: var(--app-text-muted);
     margin-right: 4px;
     font-variant-numeric: tabular-nums;
 }

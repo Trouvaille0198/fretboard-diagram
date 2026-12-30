@@ -7,6 +7,7 @@ import { importMusicXml } from "../utils/musicxmlChart";
 import { trashList, trashPullCloud, trashRestoreCloud, trashPurgeCloud, trashClear, trashRemove, trashDaysLeft, TRASH_TTL_DAYS } from "../utils/trashModel";
 import { authUser } from "../utils/authModel";
 import { Toast } from "./Toast";
+import { IconTrash, IconX } from "./icons";
 
 // 曲目列表页（#/chords）：顶上「和弦谱 · 和弦谱」tab 的落地面——先看库，点进某首才进编辑页。
 // 与编辑页的约定：进入某首 = location.hash = '#/chords?id=<id>'。
@@ -268,8 +269,8 @@ export function ChartListPage() {
 				<div className="cc-modal-mask" onMouseDown={e => { if (e.target === e.currentTarget) setTrashOpen(false); }}>
 					<div className="cc-modal cc-dialog cc-trash-modal">
 						<div className="cc-modal-head">
-							<span className="cc-modal-title">🗑 {ts.trashTitle}<small className="cc-modal-sub"> · {ts.trashSub(TRASH_TTL_DAYS)}</small></span>
-							<button className="cc-modal-x" onClick={() => setTrashOpen(false)}>✕</button>
+							<span className="cc-modal-title"><IconTrash /> {ts.trashTitle}<small className="cc-modal-sub"> · {ts.trashSub(TRASH_TTL_DAYS)}</small></span>
+							<button className="cc-modal-x" onClick={() => setTrashOpen(false)}><IconX /></button>
 						</div>
 						<div className="cc-modal-body">
 							{trashShown.length === 0 ? (
@@ -282,8 +283,7 @@ export function ChartListPage() {
 											<span className="cc-trash-name">{entry.name || entry.item?.name || ts.untitled}</span>
 											<span className="cc-trash-days">{ts.trashDaysLeft(trashDaysLeft(entry))}</span>
 											<button className="button sm accent" onClick={() => restoreTrashItem(entry)}>{ts.trashRestore}</button>
-											<button className="button sm danger" title={ts.trashPurge}
-												onClick={() => purgeTrashItem(entry)}>✕</button>
+											<button className="button sm danger" title={ts.trashPurge} aria-label={ts.trashPurge} onClick={() => purgeTrashItem(entry)}><IconX size={14} /></button>
 										</div>
 									))}
 								</div>
@@ -310,7 +310,7 @@ export function ChartListPage() {
 					<div className="cc-modal cc-dialog">
 						<div className="cc-modal-head">
 							<span className="cc-modal-title">{dialog.title}</span>
-							<button className="cc-modal-x" onClick={() => setDialog(null)}>✕</button>
+							<button className="cc-modal-x" onClick={() => setDialog(null)}><IconX /></button>
 						</div>
 						<div className="cc-modal-body">
 							{dialog.type === "prompt" ? (
